@@ -1,0 +1,54 @@
+version: "3.9"
+
+networks:
+  costa-net:
+    driver: bridge
+
+volumes:
+  costa-postgres-data:
+  costa-keycloak-data:
+
+services:
+
+  costa-postgres:
+    image: postgres:16-alpine
+    container_name: costa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - costa-postgres-data:/var/lib/postgresql/data
+      - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+
+    networks:
+      - costa-net
+
+  costa-keycloak:
+    image: quay.io/keycloak/keycloak:26.0.0
+    container_name: costa-keycloak
+    restart: unless-stopped
+    command: start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://costa-postgres/${KC_DB_NAME}
+      KC_DB_USERNAME: ${DB_USER}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+
+      KEYCLOAK_ADMIN: ${KC_ADMIN_USER}
+      KEYCLOAK_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "${KC_PORT}:8080"
+    depends_on:
+      - costa-postgres
+    volumes:
+      - costa-keycloak-data:/opt/keycloak/data
+      - ./keymaster-realm.json:/opt/keycloak/data/import/keymaster-realm.json:ro
+    networks:
+      - costa-net

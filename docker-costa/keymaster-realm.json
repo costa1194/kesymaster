@@ -1,0 +1,62 @@
+{
+  "realm": "Miguel-Costa",
+  "enabled": true,
+  "displayName": "Miguel Costa",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "keymaster",
+      "name": "Keymaster Service",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "keymaster-secret",
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email"
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Administrador do sistema"
+      },
+      {
+        "name": "user",
+        "description": "Usuário padrão"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "email": "miguel.costa@teste.com",
+      "firstName": "Admin",
+      "lastName": "Keymaster",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "241194",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["admin"]
+    }
+  ]
+}
