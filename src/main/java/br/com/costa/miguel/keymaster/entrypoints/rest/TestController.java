@@ -1,4 +1,4 @@
-package br.com.costa.miguel.keymaster.rest;
+package br.com.costa.miguel.keymaster.entrypoints.rest;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
