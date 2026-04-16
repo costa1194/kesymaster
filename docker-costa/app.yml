@@ -23,7 +23,6 @@ services:
     volumes:
       - costa-postgres-data:/var/lib/postgresql/data
       - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
-
     networks:
       - costa-net
 
@@ -31,7 +30,8 @@ services:
     image: quay.io/keycloak/keycloak:26.0.0
     container_name: costa-keycloak
     restart: unless-stopped
-    command: start-dev
+    command: start-dev --import-realm
+
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://costa-postgres/${KC_DB_NAME}
@@ -49,6 +49,6 @@ services:
       - costa-postgres
     volumes:
       - costa-keycloak-data:/opt/keycloak/data
-      - ./keymaster-realm.json:/opt/keycloak/data/import/keymaster-realm.json:ro
+      - ./keymaster-realm.json:/opt/keycloak/import/keymaster-realm.json:ro
     networks:
       - costa-net
