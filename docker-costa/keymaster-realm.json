@@ -1,63 +1,54 @@
 {
+  "id": "0ace8253-c8ba-4793-8099-cb02050c96b9",
   "realm": "Miguel-Costa",
   "enabled": true,
-  "displayName": "Miguel Costa",
   "sslRequired": "external",
-  "registrationAllowed": false,
-  "loginWithEmailAllowed": true,
-  "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": true,
-  "editUsernameAllowed": false,
-  "bruteForceProtected": true,
-
   "clients": [
     {
+      "id": "059fd3fd-4212-49d1-82db-7813652f3551",
       "clientId": "keymaster",
       "name": "Keymaster Service",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "keymaster-secret",
-      "serviceAccountsEnabled": true,
-      "authorizationServicesEnabled": true,
-      "directAccessGrantsEnabled": true,
       "publicClient": false,
+      "redirectUris": [
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080"
+      ],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
       "protocol": "openid-connect",
-
-      "redirectUris": ["*"],
-      "webOrigins": ["*"],
-
+      "fullScopeAllowed": true,
       "defaultClientScopes": [
         "web-origins",
-        "profile",
+        "acr",
         "roles",
+        "profile",
+        "basic",
         "email"
       ],
       "optionalClientScopes": [
         "address",
         "phone",
         "offline_access",
+        "organization",
         "microprofile-jwt"
       ]
     }
   ],
-
+  "groups": [
+    {
+      "name": "Admin"
+    },
+    {
+      "name": "User"
+    }
+  ],
   "roles": {
-    "realm": [
-      {
-        "name": "admin",
-        "description": "Administrador do sistema",
-        "composite": false,
-        "clientRole": false
-      },
-      {
-        "name": "user",
-        "description": "Usuário padrão",
-        "composite": false,
-        "clientRole": false
-      }
-    ]
+    "realm": []
   },
-
   "users": [
     {
       "username": "admin",
@@ -72,8 +63,7 @@
           "value": "241194",
           "temporary": false
         }
-      ],
-      "realmRoles": ["admin", "user"]
+      ]
     }
   ]
 }
