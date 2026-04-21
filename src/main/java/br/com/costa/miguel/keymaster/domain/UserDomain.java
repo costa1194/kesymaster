@@ -1,25 +1,26 @@
-package br.com.costa.miguel.keymaster.domain.entity;
+package br.com.costa.miguel.keymaster.domain;
 
-import br.com.costa.miguel.keymaster.infrastructure.entity.UserJpa;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * DTO for {@link UserJpa}
+ * DTO for {@link br.com.costa.miguel.keymaster.infrastructure.entity.UserJpa}
  */
 @Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class User {
+public class UserDomain {
 
     private UUID id;
     private String username;
     private String email;
     private String keycloakId;
-    private Set<UserTenant> userTenants = new LinkedHashSet<>();
+    private Boolean active;
+    private Set<UserTenantDomain> userTenantDomains;
 }

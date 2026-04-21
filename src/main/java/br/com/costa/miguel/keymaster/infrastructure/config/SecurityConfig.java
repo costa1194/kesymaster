@@ -13,11 +13,11 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Configura toda a segurança HTTP do Keymaster.
- *
+ * <p>
  * O Keymaster age como RESOURCE SERVER: ele não faz login, não redireciona
  * para o Keycloak. Ele apenas recebe um JWT já emitido pelo Keycloak e valida
  * se a assinatura é legítima.
- *
+ * <p>
  * A validação da assinatura é automática: o Spring busca a chave pública do
  * Keycloak via jwks-uri (configurado no application.properties) e verifica
  * cada token recebido. Você não precisa escrever código para isso.
@@ -36,7 +36,7 @@ public class SecurityConfig {
      * Por isso endpoints mais específicos devem vir antes dos genéricos.
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
 
         http
                 // ── 1. CSRF ────────────────────────────────────────────────────────────
@@ -97,18 +97,18 @@ public class SecurityConfig {
 
     /**
      * Converte as roles do JWT do Keycloak para o formato que o Spring Security entende.
-     *
+     * <p>
      * PROBLEMA: O Keycloak coloca as roles em "realm_access.roles" dentro do JWT.
      * O Spring Security por padrão procura em "scope" ou "scp".
      * Resultado: sem esse converter, hasRole("admin") nunca funciona.
-     *
+     * <p>
      * SOLUÇÃO: Esse converter diz ao Spring onde procurar as roles no token.
-     *
+     * <p>
      * Estrutura do JWT do Keycloak:
      * {
-     *   "realm_access": {
-     *     "roles": ["admin", "user", "offline_access"]
-     *   }
+     * "realm_access": {
+     * "roles": ["admin", "user", "offline_access"]
+     * }
      * }
      */
     @Bean

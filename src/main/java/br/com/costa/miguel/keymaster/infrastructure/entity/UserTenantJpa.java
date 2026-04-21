@@ -27,12 +27,12 @@ public class UserTenantJpa {
     @EmbeddedId
     private UserTenantJpaId id;
 
-    @MapsId
+    @MapsId("userId")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private UserJpa user;
 
-    @MapsId
+    @MapsId("tenantId")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "tenant_id", nullable = false)
     private TenantJpa tenant;

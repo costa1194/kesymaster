@@ -7,36 +7,112 @@
 
 ## Visão geral
 
-O Keymaster segue uma adaptação pessoal da **Clean Architecture**, organizada em quatro camadas
-com dependências sempre apontando para dentro (domain ← infrastructure ← application ← entrypoints).
+O Keymaster segue uma adaptação pessoal da **Clean Architecture**, organizada em quatro camadas.
+A regra fundamental é: **as dependências só apontam para dentro** — camadas externas conhecem
+as internas, nunca o contrário.
+
+```
+mais externo
+┌─────────────────────────────────────────┐
+│  entrypoints  (Controllers, endpoints)  │
+│  ┌───────────────────────────────────┐  │
+│  │  infrastructure  (JPA, Keycloak)  │  │
+│  │  ┌─────────────────────────────┐  │  │
+│  │  │  application  (Use cases,   │  │  │
+│  │  │  DataProvider interfaces)   │  │  │
+│  │  │  ┌───────────────────────┐  │  │  │
+│  │  │  │  domain  (DTOs puros) │  │  │  │
+│  │  │  └───────────────────────┘  │  │  │
+│  │  └─────────────────────────────┘  │  │
+│  └───────────────────────────────────┘  │
+└─────────────────────────────────────────┘
+mais interno
+```
+
+---
+
+## Por que cada camada está no seu nível
+
+| Camada           | Nível        | Motivo                                                                                 |
+|------------------|--------------|----------------------------------------------------------------------------------------|
+| `domain`         | mais interno | Nunca muda por causa de tecnologia. É o modelo do negócio.                             |
+| `application`    | segundo      | Contém as regras de negócio. Muda quando o negócio muda, não quando a tecnologia muda. |
+| `infrastructure` | terceiro     | Detalhe técnico — banco, Keycloak, configs. Serve a `application`, não o contrário.    |
+| `entrypoints`    | mais externo | Forma de expor a API. Muda quando o contrato HTTP muda.                                |
+
+**Critério prático:** se você trocar PostgreSQL por MongoDB, só `infrastructure` muda.
+Se você trocar a regra de negócio, `application` muda e `infrastructure` se adapta.
+`domain` e `application` nunca importam nada de `infrastructure` ou `entrypoints`.
+
+---
+
+## Por que `infrastructure` não é a "base"
+
+Na Clean Arch, "infraestrutura" significa **detalhe de implementação** — banco de dados,
+APIs externas, frameworks. Esses detalhes ficam na camada externa porque são os que mais mudam
+e os que menos devem influenciar as regras do negócio.
+
+O banco serve a aplicação. A aplicação não serve o banco.
+
+---
+
+## Inversão de dependência — quando e por quê
+
+A inversão é necessária quando uma camada **mais interna** precisa de algo que só existe
+numa camada **mais externa**.
+
+**Exemplo:** o `CreateUserUseCase` (application) precisa salvar no banco (infrastructure).
+A seta natural `application → infrastructure` é proibida. A solução é criar uma interface
+dentro de `application` e fazer `infrastructure` apontar para ela:
+
+```
+UseCase → UserDataProvider (interface em application)
+                ↑
+    UserDataProviderImpl (infrastructure implementa)
+```
+
+`infrastructure` passa a depender de `application` — a seta foi invertida para dentro.
+
+**O `UseCase` não precisa de interface** porque quem depende dele é o `Controller`
+(camada mais externa). A seta `entrypoints → application` já aponta para dentro.
+
+---
+
+## Estrutura de pacotes
 
 ```
 br.com.costa.miguel.keymaster
-├── entrypoints/          ← HTTP, eventos, schedulers (o mundo de fora entra aqui)
+├── entrypoints/
 │   └── rest/
 │       ├── UserController.java
 │       └── mapper/
-│           └── UserDtoMapper.java        (MapStruct)
-├── application/          ← Use cases e portas de saída (interfaces)
+│           └── UserDtoMapper.java        (MapStruct — abstract class)
+├── application/
 │   ├── usecase/
 │   │   └── CreateUserUseCase.java
 │   └── dataprovider/
 │       └── UserDataProvider.java         (interface)
-├── infrastructure/       ← Implementações concretas (banco, Keycloak, etc.)
+├── infrastructure/
 │   ├── dataprovider/
-│   │   ├── UserDataProviderImpl.java     (implements UserDataProvider)
-│   │   └── mapper/
-│   │       └── UserJpaMapper.java        (MapStruct)
+│   │   └── UserDataProviderImpl.java     (implements UserDataProvider)
+│   ├── mapper/
+│   │   └── UserJpaMapper.java            (MapStruct — abstract class)
 │   ├── repository/
 │   │   ├── UserJpaRepository.java        (extends JpaRepository)
 │   │   └── UserJdbcRepository.java       (queries complexas)
 │   ├── entity/
-│   │   └── UserJpaEntity.java            (@Entity)
-│   │── keycloak/
+│   │   ├── UserJpa.java                  (@Entity)
+│   │   ├── AuditableEntity.java          (@MappedSuperclass)
+│   │   └── constants/
+│   │       └── ConstantsDB.java
+│   ├── keycloak/
 │   │   └── KeycloakClient.java
-│   │
 │   └── config/
-└── domain/               ← DTOs de processo e regras puras (sem @Component)
+│       ├── SecurityConfig.java
+│       ├── KeycloakClientConfig.java
+│       ├── KeycloakProperties.java
+│       └── GlobalExceptionHandler.java
+└── domain/
     ├── UserDomain.java
     ├── UserRequest.java
     ├── UserResponse.java
@@ -49,41 +125,35 @@ br.com.costa.miguel.keymaster
 
 ### entrypoints/
 
-Ponto de entrada do sistema. Recebe dados externos (HTTP, eventos, etc.) e os converte para o
-formato interno de trabalho antes de chamar os use cases.
+Ponto de entrada do sistema. Recebe dados externos e os converte para o formato interno
+antes de chamar os use cases.
 
 **Regras:**
+
 - Contém apenas `@RestController`, nenhuma lógica de negócio.
 - Recebe `Request` / `Filter`, devolve `Response`.
-- Converte `Request → Domain` e `Domain → Response` usando o `DtoMapper` (MapStruct).
+- Toda conversão passa pelo `DtoMapper` — o controller nunca converte manualmente.
 - Não conhece `JpaEntity` nem `DataProviderImpl`.
-
-**Exemplo de responsabilidade:**
-```
-POST /users
-  → recebe UserRequest
-  → converte para UserDomain via UserDtoMapper
-  → chama CreateUserUseCase.execute(UserDomain)
-  → converte resultado para UserResponse
-  → retorna 201
-```
 
 ---
 
 ### application/
 
-Contém os **use cases** (regras de negócio) e as **interfaces dos data providers** (portas de saída).
+Contém os **use cases** (regras de negócio) e as **interfaces dos data providers**.
 
 **Use cases:**
-- São classes simples, sem anotações de framework (não são `@Service`, não são `@Component` por convenção de nomenclatura — usar `@Component` ou `@Service` é aceitável tecnicamente, mas o nome `UseCase` já comunica a responsabilidade).
+
+- Anotados com `@Component`. O sufixo `UseCase` comunica a responsabilidade.
 - Recebem e devolvem `Domain` DTOs.
 - Dependem apenas da interface `DataProvider`, nunca da implementação concreta.
-- Um use case = uma ação de negócio (ex.: `CreateUserUseCase`, `DeactivateUserUseCase`).
+- Um use case = uma ação de negócio.
+- Não têm interface — só `DataProvider` tem interface.
 
 **Interfaces DataProvider:**
+
 - Ficam em `application/dataprovider/`.
 - Definem o contrato que a infraestrutura deve cumprir.
-- São injetadas nos use cases via construtor.
+- Injetadas nos use cases via construtor.
 
 ---
 
@@ -92,53 +162,151 @@ Contém os **use cases** (regras de negócio) e as **interfaces dos data provide
 Implementações concretas de tudo que acessa recursos externos.
 
 **DataProviderImpl:**
-- Implementa a interface definida em `application/dataprovider/`.
-- Converte `Domain → JpaEntity` e `JpaEntity → Domain` usando o `JpaMapper` (MapStruct).
-- Chama os repositórios necessários.
+
+- Implementa a interface de `application/dataprovider/`.
+- Converte `Domain → JpaEntity` e `JpaEntity → Domain` via `JpaMapper`.
 - Nunca expõe `JpaEntity` para fora da camada.
 
 **Repositories:**
-- `JpaRepository` — CRUD padrão e queries simples via method name.
-- `JdbcRepository` — queries complexas com joins, paginação, filtros dinâmicos. Mais leve e
-  mais legível do que JPQL/Criteria quando a query é complexa.
 
-> **Regra de escolha do repositório:** se a query precisar de 2+ joins, paginação com filtros
-> dinâmicos ou projeções parciais, use `JdbcRepository`. Para CRUD simples, use `JpaRepository`.
+- `JpaRepository` — CRUD simples e queries por method name.
+- `JdbcRepository` — queries com 2+ joins, paginação, filtros dinâmicos.
 
 **JpaEntity:**
-- Contém apenas `@Entity`, mapeamentos JPA, e campos espelhando exatamente o banco.
-- Sem lógica de negócio.
-- Nunca sai da camada `infrastructure`.
+
+- Espelho exato do banco. Sem lógica de negócio. Nunca sai da camada `infrastructure`.
+- Campos de auditoria em `AuditableEntity` (`@MappedSuperclass`).
 
 ---
 
 ### domain/
 
-DTOs puros — apenas dados, sem comportamento e sem anotações de framework.
+DTOs puros — apenas dados, sem comportamento, sem anotações de framework.
 
-| Classe | Uso |
-|---|---|
-| `UserDomain` | DTO de processo. Transitado entre controller, use case e data provider. |
-| `UserRequest` | Dados recebidos do cliente HTTP. Pode ter `@NotNull` / Bean Validation. |
-| `UserResponse` | Dados devolvidos ao cliente HTTP. |
-| `UserFilter` | Parâmetros de filtro para listagens paginadas. |
+| Classe         | Uso                                                                     |
+|----------------|-------------------------------------------------------------------------|
+| `UserDomain`   | DTO de processo. Transitado entre controller, use case e data provider. |
+| `UserRequest`  | Entrada HTTP. Pode ter Bean Validation (`@NotNull` etc.).               |
+| `UserResponse` | Saída HTTP.                                                             |
+| `UserFilter`   | Parâmetros de filtro para listagens.                                    |
+
+**Regra de import:**
+
+- `import` de tipos de `infrastructure` ou `entrypoints` no código Java é proibido.
+- `@link` no Javadoc apontando para a `JpaEntity` é permitido e encorajado.
+
+```java
+/**
+ * DTO for {@link br.com.costa.miguel.keymaster.infrastructure.entity.UserJpa}
+ */
+public class UserDomain { ...
+}
+```
+
+---
+
+## Regras de conversão — obrigatórias
+
+**1. Controller nunca converte manualmente.**
+Toda conversão passa pelo `DtoMapper` injetado via construtor.
+
+```java
+// ❌ proibido
+return ResponseEntity.ok(UserResponse.builder()
+        .
+
+username(domain.getUsername()).
+
+build());
+
+// ✅ correto
+        return ResponseEntity.
+
+ok(userDtoMapper.toResponse(domain));
+```
+
+**2. DataProviderImpl nunca converte manualmente.**
+Toda conversão `Domain ↔ JpaEntity` passa pelo `JpaMapper`.
+
+**3. Cada conversão tem um mapper dedicado.**
+
+| Conversão            | Método               | Mapper      | Localização                |
+|----------------------|----------------------|-------------|----------------------------|
+| `Request → Domain`   | `toDomain(request)`  | `DtoMapper` | `entrypoints/rest/mapper/` |
+| `Domain → Response`  | `toResponse(domain)` | `DtoMapper` | `entrypoints/rest/mapper/` |
+| `Domain → JpaEntity` | `toJpa(domain)`      | `JpaMapper` | `infrastructure/mapper/`   |
+| `JpaEntity → Domain` | `toDomain(jpa)`      | `JpaMapper` | `infrastructure/mapper/`   |
 
 ---
 
 ## Mappers (MapStruct)
 
-Dois tipos de mapper no projeto:
+**Padrão obrigatório — sempre `abstract class`:**
 
-| Mapper | Localização | Conversão |
-|---|---|---|
-| `DtoMapper` | `entrypoints/rest/mapper/` | `Request ↔ Domain`, `Domain → Response` |
-| `JpaMapper` | `infrastructure/dataprovider/mapper/` | `Domain ↔ JpaEntity` |
+### DtoMapper (entrypoints)
 
-**Convenção:**
-- São `interface` com `@Mapper(componentModel = "spring")`.
-- Campos com nomes iguais são mapeados automaticamente.
-- Campos diferentes precisam de `@Mapping(source = "...", target = "...")`.
-- Nunca colocar lógica de negócio dentro do mapper — apenas mapeamento de campos.
+Métodos gerados conforme os endpoints que o controller expõe.
+Não há métodos obrigatórios fixos — adicionar apenas os necessários:
+
+```java
+
+@Mapper(
+        unmappedTargetPolicy = ReportingPolicy.WARN,
+        componentModel = MappingConstants.ComponentModel.SPRING
+)
+public abstract class UserDtoMapper {
+
+    // converte entrada HTTP → domínio interno
+    public abstract UserDomain toDomain(UserRequest request);
+
+    // converte domínio interno → saída HTTP
+    public abstract UserResponse toResponse(UserDomain domain);
+}
+```
+
+### JpaMapper (infrastructure)
+
+```java
+
+@Mapper(
+        unmappedTargetPolicy = ReportingPolicy.WARN,
+        componentModel = MappingConstants.ComponentModel.SPRING
+)
+public abstract class UserJpaMapper {
+
+    // converte domínio → entidade JPA para persistência
+    public abstract UserJpa toJpa(UserDomain domain);
+
+    // converte entidade JPA → domínio para uso nos use cases
+    public abstract UserDomain toDomain(UserJpa jpa);
+
+    // OPCIONAL — adicionar apenas quando o recurso tiver endpoint PATCH.
+    // Atualiza apenas os campos não-nulos do domain na entidade existente.
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    public abstract UserJpa partialUpdate(UserDomain domain, @MappingTarget UserJpa jpa);
+}
+```
+
+**Decisões de design:**
+
+| Decisão                             | Motivo                                                   |
+|-------------------------------------|----------------------------------------------------------|
+| `abstract class`                    | Permite `@AfterMapping` e `@Autowired` quando necessário |
+| `ReportingPolicy.WARN`              | Avisa no compilador sobre campos não mapeados            |
+| `toJpa` / `toDomain` / `toResponse` | Nomes explícitos sobre o tipo de saída                   |
+| `partialUpdate` opcional            | Só cria quando existir endpoint `PATCH` para o recurso   |
+
+**Campos com nomes diferentes exigem `@Mapping` explícito:**
+
+```java
+
+@Mapping(source = "id.tenantId", target = "tenantId")
+@Mapping(source = "tenant.name", target = "tenantName")
+public abstract UserTenantDomain toDomain(UserTenantJpa jpa);
+```
+
+**Configuração do JPA Buddy:**
+`Settings → JPA Buddy → Mapper → MapStruct` → Mapper type: `Abstract Class`
 
 ---
 
@@ -149,19 +317,19 @@ HTTP POST /users  {body: UserRequest}
   │
   ▼
 UserController
-  │  converte Request → Domain via UserDtoMapper
+  │  userDtoMapper.toDomain(request)
   ▼
 CreateUserUseCase.execute(UserDomain)
-  │  chama interface UserDataProvider
+  │  userDataProvider.save(domain)
   ▼
 UserDataProviderImpl
-  │  converte Domain → UserJpaEntity via UserJpaMapper
-  │  persiste via UserJpaRepository
-  │  cria usuário no Keycloak via KeycloakClient
-  │  converte resultado → Domain
+  │  userJpaMapper.toJpa(domain)
+  │  userJpaRepository.save(jpa)
+  │  keycloakClient.createUser(domain)
+  │  userJpaMapper.toDomain(savedJpa)
   ▼
-UseCase devolve UserDomain ao Controller
-  │  converte Domain → Response via UserDtoMapper
+UseCase devolve UserDomain
+  │  userDtoMapper.toResponse(domain)
   ▼
 HTTP 201  {body: UserResponse}
 ```
@@ -171,60 +339,84 @@ HTTP 201  {body: UserResponse}
 ## Infraestrutura de dados
 
 - **Banco:** PostgreSQL, schema `keymaster`
-- **Migrations:** Flyway, arquivos em `resources/db/migration/`, nomenclatura `V{NNN}__descricao.sql`
-- **JPA:** Hibernate com `ddl-auto=none` (banco gerenciado somente pelo Flyway)
-- **Schema Keycloak:** banco separado (`keycloak`), gerenciado pelo próprio Keycloak
+- **Migrations:** Flyway — `resources/db/migration/`, nomenclatura `V{NNN}__descricao.sql`
+- **JPA:** `ddl-auto=none` — banco gerenciado exclusivamente pelo Flyway
+- **Keycloak:** banco separado (`keycloak`), gerenciado pelo próprio Keycloak
 
 ---
 
 ## Testes — quando usar cada tipo
 
-| Tipo | Anotação Spring Boot | O que testa | Quando usar |
-|---|---|---|---|
-| **Unit** | nenhuma (JUnit puro) | Lógica isolada do use case | Use cases com regras de negócio |
-| **@DataJpaTest** | `@DataJpaTest` | Repository + JpaEntity contra banco real (H2 ou PG via Testcontainers) | Queries JPA/JDBC, migrations |
-| **@WebMvcTest** | `@WebMvcTest` | Controller + mapeamento HTTP + validação | Endpoints, status codes, serialização |
-| **@SpringBootTest** | `@SpringBootTest` | Fluxo completo end-to-end | Fluxos críticos, smoke tests |
+| Tipo                | Anotação                  | O que testa                  | Quando usar                           |
+|---------------------|---------------------------|------------------------------|---------------------------------------|
+| **Unitário**        | nenhuma (JUnit + Mockito) | Lógica isolada do use case   | Use cases com regras de negócio       |
+| **@DataJpaTest**    | `@DataJpaTest`            | Repository + JpaEntity       | Queries JPA/JDBC, migrations          |
+| **@WebMvcTest**     | `@WebMvcTest`             | Controller + HTTP + Security | Endpoints, status codes, serialização |
+| **@SpringBootTest** | `@SpringBootTest`         | Fluxo completo               | Fluxos críticos, smoke tests          |
 
-> **Regra prática:** use cases têm testes unitários. Controllers têm `@WebMvcTest` com
-> `@MockBean` nos use cases. Data providers têm `@DataJpaTest`. Fluxos ponta a ponta
-> usam `@SpringBootTest` com moderação (são lentos).
+**Regras:**
+
+- Use cases → unitário com Mockito, sem Spring.
+- Controllers → `@WebMvcTest` + `@MockBean` nos use cases + `jwt()` mock.
+- Data providers → `@DataJpaTest` com H2.
+- End-to-end → `@SpringBootTest` com moderação.
+
+**Mock de JWT:**
+
+```java
+mockMvc.perform(post("/endpoint")
+    .
+
+with(jwt().
+
+jwt(j ->j
+        .
+
+subject("user-id")
+        .
+
+claim("realm_access",Map.of("roles", List.of("admin"))))))
+```
 
 ---
 
 ## Convenções de nomenclatura
 
-| Componente | Sufixo | Exemplo |
-|---|---|---|
-| Controller | `Controller` | `UserController` |
-| Use case | `UseCase` | `CreateUserUseCase` |
-| DataProvider interface | `DataProvider` | `UserDataProvider` |
+| Componente                 | Sufixo             | Exemplo                |
+|----------------------------|--------------------|------------------------|
+| Controller                 | `Controller`       | `UserController`       |
+| Use case                   | `UseCase`          | `CreateUserUseCase`    |
+| DataProvider interface     | `DataProvider`     | `UserDataProvider`     |
 | DataProvider implementação | `DataProviderImpl` | `UserDataProviderImpl` |
-| Mapper entrypoint | `DtoMapper` | `UserDtoMapper` |
-| Mapper infra | `JpaMapper` | `UserJpaMapper` |
-| JPA Entity | `JpaEntity` | `UserJpaEntity` |
-| JPA Repository | `JpaRepository` | `UserJpaRepository` |
-| JDBC Repository | `JdbcRepository` | `UserJdbcRepository` |
-| Domain DTO | `Domain` | `UserDomain` |
-| Request DTO | `Request` | `UserRequest` |
-| Response DTO | `Response` | `UserResponse` |
-| Filter DTO | `Filter` | `UserFilter` |
+| Mapper entrypoint          | `DtoMapper`        | `UserDtoMapper`        |
+| Mapper infra               | `JpaMapper`        | `UserJpaMapper`        |
+| JPA Entity                 | `Jpa`              | `UserJpa`              |
+| JPA Repository             | `JpaRepository`    | `UserJpaRepository`    |
+| JDBC Repository            | `JdbcRepository`   | `UserJdbcRepository`   |
+| Domain DTO                 | `Domain`           | `UserDomain`           |
+| Request DTO                | `Request`          | `UserRequest`          |
+| Response DTO               | `Response`         | `UserResponse`         |
+| Filter DTO                 | `Filter`           | `UserFilter`           |
 
 ---
 
-## Dependências do pom.xml (resumo)
+## Dependências principais (pom.xml)
 
-| Dependência | Motivo |
-|---|---|
-| `spring-boot-starter-webmvc` | REST controllers |
-| `spring-boot-starter-data-jpa` | JPA + Hibernate |
-| `spring-boot-starter-security-oauth2-client` | Integração Keycloak (JWT resource server) |
-| `spring-boot-starter-flyway` + `flyway-database-postgresql` | Migrations |
-| `postgresql` | Driver PostgreSQL |
-| `lombok` | Redução de boilerplate (getters, builders) |
-| `h2` (test) | Banco em memória para testes unitários rápidos |
-| MapStruct | **A adicionar:** `mapstruct` + `mapstruct-processor` |
+| Dependência                                                 | Motivo                                     |
+|-------------------------------------------------------------|--------------------------------------------|
+| `spring-boot-starter-webmvc`                                | REST controllers                           |
+| `spring-boot-starter-oauth2-resource-server`                | Validação de JWT recebido                  |
+| `spring-boot-starter-security-oauth2-client`                | client_credentials para Keycloak Admin API |
+| `spring-boot-starter-webflux`                               | WebClient para chamadas HTTP ao Keycloak   |
+| `spring-boot-starter-data-jpa`                              | JPA + Hibernate                            |
+| `spring-boot-starter-flyway` + `flyway-database-postgresql` | Migrations                                 |
+| `postgresql`                                                | Driver PostgreSQL                          |
+| `mapstruct` + `mapstruct-processor`                         | Geração de mappers em compile time         |
+| `lombok`                                                    | Redução de boilerplate                     |
+| `spring-boot-starter-test`                                  | JUnit + Mockito + MockMvc                  |
+| `spring-security-test`                                      | `jwt()` mock para testes de controller     |
+| `h2` (test)                                                 | Banco em memória para `@DataJpaTest`       |
 
 ---
 
-*Última atualização: Sprint 0 — Fundação da Arquitetura*
+*Última atualização: Sprint 1 — nomenclatura de mappers padronizada*
