@@ -357,25 +357,48 @@ HTTP 201  {body: UserResponse}
 **Regras:**
 
 - Use cases → unitário com Mockito, sem Spring.
-- Controllers → `@WebMvcTest` + `@MockBean` nos use cases + `jwt()` mock.
+- Controllers → `@WebMvcTest` + `@MockitoBean` nos use cases e mappers + `jwt()` mock.
 - Data providers → `@DataJpaTest` com H2.
 - End-to-end → `@SpringBootTest` com moderação.
 
-**Mock de JWT:**
+**Imports obrigatórios no Spring Boot 4:**
 
 ```java
-mockMvc.perform(post("/endpoint")
-    .
+// pacote novo — não usar o import do Spring Boot 3
 
-with(jwt().
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 
-jwt(j ->j
+// @MockBean foi removido no Spring Boot 4
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+```
+
+**Mock de JWT + MockitoBean:**
+
+```java
+
+@WebMvcTest(UserController.class)
+@Import(SecurityConfig.class)
+class UserControllerTest {
+
+    @MockitoBean  // use case
+    private CreateUserUseCase createUserUseCase;
+
+    @MockitoBean  // mapper injetado no controller — também precisa ser mockado
+    private UserDtoMapper userDtoMapper;
+
+    mockMvc.perform(
+
+    post("/endpoint")
         .
 
-subject("user-id")
-        .
+    with(jwt().
 
-claim("realm_access",Map.of("roles", List.of("admin"))))))
+    jwt(j ->j
+            .subject("user-id")
+            .
+
+    claim("realm_access",Map.of("roles", List.of("admin"))))))
+}
 ```
 
 ---
@@ -419,4 +442,4 @@ claim("realm_access",Map.of("roles", List.of("admin"))))))
 
 ---
 
-*Última atualização: Sprint 1 — nomenclatura de mappers padronizada*
+*Última atualização: Sprint 1 — Spring Boot 4: @MockBean→@MockitoBean, WebMvcTest pacote novo*
