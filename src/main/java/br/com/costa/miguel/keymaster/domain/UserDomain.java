@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -22,5 +22,12 @@ public class UserDomain {
     private String email;
     private String keycloakId;
     private Boolean active;
-    private Set<UserTenantDomain> userTenantDomains;
+    private List<UserTenantDomain> tenants;
+
+    /**
+     * Campo de transporte — usado apenas no fluxo de criação (POST /users).
+     * Carrega o tenantId vindo do UserRequest para o CreateUserUseCase.
+     * Não é persistido diretamente na tabela users.
+     */
+    private UUID tenantId;
 }

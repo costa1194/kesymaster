@@ -22,7 +22,7 @@ import static br.com.costa.miguel.keymaster.infrastructure.entity.constants.Cons
 public class TenantJpa extends AuditableEntity implements Serializable {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
     private UUID id;
 

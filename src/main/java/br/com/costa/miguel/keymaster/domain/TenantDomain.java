@@ -5,10 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.io.Serializable;
 import java.util.UUID;
-
-;
 
 /**
  * DTO for {@link br.com.costa.miguel.keymaster.infrastructure.entity.TenantJpa}
@@ -17,7 +14,7 @@ import java.util.UUID;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class TenantDomain implements Serializable {
+public class TenantDomain {
 
     private UUID id;
     private String name;
