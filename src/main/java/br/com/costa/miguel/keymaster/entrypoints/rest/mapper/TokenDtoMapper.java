@@ -8,13 +8,7 @@ import org.mapstruct.ReportingPolicy;
 
 /**
  * Converte TokenValidationDomain → TokenResponse.
- *
- * Localização: entrypoints/rest/mapper/ — responsabilidade de conversão
- * entre o domínio interno e o contrato HTTP de saída.
- *
- * Todos os campos têm o mesmo nome nos dois objetos hoje.
- * Quando TokenResponse precisar divergir (ex: ocultar subject, formatar roles),
- * basta adicionar @Mapping aqui — sem tocar no controller nem no use case.
+ * Todos os campos têm o mesmo nome — nenhum @Mapping necessário.
  */
 @Mapper(
         unmappedTargetPolicy = ReportingPolicy.WARN,

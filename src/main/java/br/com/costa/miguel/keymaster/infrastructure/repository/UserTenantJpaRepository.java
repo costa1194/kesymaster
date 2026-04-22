@@ -1,0 +1,16 @@
+package br.com.costa.miguel.keymaster.infrastructure.repository;
+
+import br.com.costa.miguel.keymaster.infrastructure.entity.UserTenantJpa;
+import br.com.costa.miguel.keymaster.infrastructure.entity.UserTenantJpaId;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface UserTenantJpaRepository extends JpaRepository<UserTenantJpa, UserTenantJpaId> {
+
+    Optional<UserTenantJpa> findByIdUserIdAndIdTenantId(UUID userId, UUID tenantId);
+
+    List<UserTenantJpa> findAllByIdUserId(UUID userId);
+}
