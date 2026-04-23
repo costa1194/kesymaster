@@ -2,17 +2,13 @@ package br.com.costa.miguel.keymaster.application.usecase;
 
 import br.com.costa.miguel.keymaster.application.dataprovider.UserDataProvider;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
-/**
- * Ativa ou desativa um usuário — Sprint 2.
- *
- * Valida que o usuário existe antes de alterar o status.
- */
 @Component
 @RequiredArgsConstructor
 public class UpdateUserStatusUseCase {
@@ -20,9 +16,9 @@ public class UpdateUserStatusUseCase {
     private final UserDataProvider userDataProvider;
 
     public UserDomain execute(UUID id, Boolean active) {
-        // Valida existência antes de atualizar
         userDataProvider.findById(id)
-                .orElseThrow(() -> new UserNotFoundException(id));
+                .orElseThrow(() -> new NotFoundException(
+                        ErrorMessages.USER_NOT_FOUND_BY_ID, id));
 
         return userDataProvider.updateStatus(id, active);
     }

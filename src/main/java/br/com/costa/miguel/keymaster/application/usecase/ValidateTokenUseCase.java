@@ -7,7 +7,8 @@ import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.TokenValidationDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserTenantDomain;
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -18,15 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Validação de token com contexto de tenant — Sprint 2.
- *
- * Evolução da Sprint 1: além de validar o JWT, agora:
- *   1. Busca ou cria o usuário local pelo keycloakId
- *   2. Valida que o tenant existe no banco
- *   3. Busca ou cria o vínculo user-tenant com role padrão ["user"]
- *   4. Retorna roles globais (Keycloak) + roles do tenant
- */
 @Component
 @RequiredArgsConstructor
 public class ValidateTokenUseCase {
@@ -38,25 +30,19 @@ public class ValidateTokenUseCase {
     private final TenantDataProvider tenantDataProvider;
     private final UserTenantDataProvider userTenantDataProvider;
 
-    /**
-     * @param rawToken   token JWT bruto (sem o prefixo "Bearer ")
-     * @param tenantName nome do tenant vindo do header X-Tenant-ID
-     */
     public TokenValidationDomain execute(String rawToken, String tenantName) {
         Jwt jwt = jwtDecoder.decode(rawToken);
 
         String keycloakId = jwt.getSubject();
         List<String> realmRoles = extractRealmRoles(jwt);
 
-        // Tenant precisa existir — não cria automaticamente
         TenantDomain tenant = tenantDataProvider.findByName(tenantName)
-                .orElseThrow(() -> new TenantNotFoundException(tenantName));
+                .orElseThrow(() -> new NotFoundException(
+                        ErrorMessages.TENANT_NOT_FOUND_BY_NAME, tenantName));
 
-        // Busca ou cria o usuário local
         UserDomain user = userDataProvider.findByKeycloakId(keycloakId)
                 .orElseGet(() -> createUserFromJwt(jwt));
 
-        // Busca ou cria o vínculo user-tenant
         Optional<UserTenantDomain> existingLink =
                 userTenantDataProvider.findByUserIdAndTenantId(user.getId(), tenant.getId());
 
@@ -77,18 +63,13 @@ public class ValidateTokenUseCase {
                 .build();
     }
 
-    /**
-     * Auto-registro: cria o usuário local com dados do JWT.
-     * Chamado na primeira vez que o usuário acessa qualquer tenant.
-     */
     private UserDomain createUserFromJwt(Jwt jwt) {
-        UserDomain newUser = UserDomain.builder()
+        return userDataProvider.save(UserDomain.builder()
                 .keycloakId(jwt.getSubject())
                 .username(jwt.getClaimAsString("preferred_username"))
                 .email(jwt.getClaimAsString("email"))
                 .active(true)
-                .build();
-        return userDataProvider.save(newUser);
+                .build());
     }
 
     private List<String> extractRealmRoles(Jwt jwt) {

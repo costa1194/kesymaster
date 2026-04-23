@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — Padrão Miguel Costa
 
-> Documento de referência para desenvolvedores e IAs. Define a estrutura, nomenclatura e
-> responsabilidades de cada camada do projeto Keymaster.
+> Fonte da verdade para padrões técnicos, decisões de design e convenções do projeto.
+> Consultar antes de gerar qualquer código. O `CLAUDE.md` referencia este documento.
 
 ---
 
@@ -46,24 +46,10 @@ Se você trocar a regra de negócio, `application` muda e `infrastructure` se ad
 
 ---
 
-## Por que `infrastructure` não é a "base"
-
-Na Clean Arch, "infraestrutura" significa **detalhe de implementação** — banco de dados,
-APIs externas, frameworks. Esses detalhes ficam na camada externa porque são os que mais mudam
-e os que menos devem influenciar as regras do negócio.
-
-O banco serve a aplicação. A aplicação não serve o banco.
-
----
-
 ## Inversão de dependência — quando e por quê
 
 A inversão é necessária quando uma camada **mais interna** precisa de algo que só existe
 numa camada **mais externa**.
-
-**Exemplo:** o `CreateUserUseCase` (application) precisa salvar no banco (infrastructure).
-A seta natural `application → infrastructure` é proibida. A solução é criar uma interface
-dentro de `application` e fazer `infrastructure` apontar para ela:
 
 ```
 UseCase → UserDataProvider (interface em application)
@@ -72,9 +58,7 @@ UseCase → UserDataProvider (interface em application)
 ```
 
 `infrastructure` passa a depender de `application` — a seta foi invertida para dentro.
-
-**O `UseCase` não precisa de interface** porque quem depende dele é o `Controller`
-(camada mais externa). A seta `entrypoints → application` já aponta para dentro.
+**O `UseCase` não precisa de interface** porque quem depende dele é o `Controller` (camada mais externa).
 
 ---
 
@@ -86,7 +70,7 @@ br.com.costa.miguel.keymaster
 │   └── rest/
 │       ├── UserController.java
 │       └── mapper/
-│           └── UserDtoMapper.java        (MapStruct — abstract class)
+│           └── UserDtoMapper.java
 ├── application/
 │   ├── usecase/
 │   │   └── CreateUserUseCase.java
@@ -94,17 +78,21 @@ br.com.costa.miguel.keymaster
 │       └── UserDataProvider.java         (interface)
 ├── infrastructure/
 │   ├── dataprovider/
-│   │   └── UserDataProviderImpl.java     (implements UserDataProvider)
+│   │   └── UserDataProviderImpl.java
 │   ├── mapper/
-│   │   └── UserJpaMapper.java            (MapStruct — abstract class)
+│   │   └── UserJpaMapper.java
 │   ├── repository/
-│   │   ├── UserJpaRepository.java        (extends JpaRepository)
+│   │   ├── UserJpaRepository.java
 │   │   └── UserJdbcRepository.java       (queries complexas)
 │   ├── entity/
-│   │   ├── UserJpa.java                  (@Entity)
-│   │   ├── AuditableEntity.java          (@MappedSuperclass)
+│   │   ├── UserJpa.java
+│   │   ├── AuditableEntity.java
 │   │   └── constants/
 │   │       └── ConstantsDB.java
+│   ├── exception/
+│   │   ├── NotFoundException.java        (ver DP-002)
+│   │   ├── AlreadyExistsException.java   (ver DP-002)
+│   │   └── ErrorMessages.java            (ver DP-002)
 │   ├── keycloak/
 │   │   └── KeycloakClient.java
 │   └── config/
@@ -125,188 +113,32 @@ br.com.costa.miguel.keymaster
 
 ### entrypoints/
 
-Ponto de entrada do sistema. Recebe dados externos e os converte para o formato interno
-antes de chamar os use cases.
-
-**Regras:**
-
-- Contém apenas `@RestController`, nenhuma lógica de negócio.
-- Recebe `Request` / `Filter`, devolve `Response`.
-- Toda conversão passa pelo `DtoMapper` — o controller nunca converte manualmente.
-- Não conhece `JpaEntity` nem `DataProviderImpl`.
-
----
+- Apenas `@RestController`, sem lógica de negócio
+- Recebe `Request` / `Filter`, devolve `Response`
+- Toda conversão passa pelo `DtoMapper` — ver **DP-004**
+- Não conhece `JpaEntity` nem `DataProviderImpl`
 
 ### application/
 
-Contém os **use cases** (regras de negócio) e as **interfaces dos data providers**.
-
-**Use cases:**
-
-- Anotados com `@Component`. O sufixo `UseCase` comunica a responsabilidade.
-- Recebem e devolvem `Domain` DTOs.
-- Dependem apenas da interface `DataProvider`, nunca da implementação concreta.
-- Um use case = uma ação de negócio.
-- Não têm interface — só `DataProvider` tem interface.
-
-**Interfaces DataProvider:**
-
-- Ficam em `application/dataprovider/`.
-- Definem o contrato que a infraestrutura deve cumprir.
-- Injetadas nos use cases via construtor.
-
----
+- Use cases anotados com `@Component`, nunca `@Service`
+- Use cases não têm interface — só `DataProvider` tem interface
+- Recebem e devolvem apenas `Domain` DTOs
+- Injeção via construtor (`@RequiredArgsConstructor`)
 
 ### infrastructure/
 
-Implementações concretas de tudo que acessa recursos externos.
-
-**DataProviderImpl:**
-
-- Implementa a interface de `application/dataprovider/`.
-- Converte `Domain → JpaEntity` e `JpaEntity → Domain` via `JpaMapper`.
-- Nunca expõe `JpaEntity` para fora da camada.
-
-**Repositories:**
-
-- `JpaRepository` — CRUD simples e queries por method name.
-- `JdbcRepository` — queries com 2+ joins, paginação, filtros dinâmicos.
-
-**JpaEntity:**
-
-- Espelho exato do banco. Sem lógica de negócio. Nunca sai da camada `infrastructure`.
-- Campos de auditoria em `AuditableEntity` (`@MappedSuperclass`).
-
----
+- `DataProviderImpl` implementa interface de `application/dataprovider/`
+- Toda conversão `Domain ↔ JpaEntity` via `JpaMapper` — nunca conversão manual
+- `JpaRepository` para CRUD simples; `JdbcRepository` para 2+ joins ou paginação dinâmica
+- `JpaEntity` nunca sai da camada `infrastructure`
+- Campos de auditoria em `AuditableEntity` (`@MappedSuperclass`)
+- Exceções seguem **DP-002**
 
 ### domain/
 
-DTOs puros — apenas dados, sem comportamento, sem anotações de framework.
-
-| Classe         | Uso                                                                     |
-|----------------|-------------------------------------------------------------------------|
-| `UserDomain`   | DTO de processo. Transitado entre controller, use case e data provider. |
-| `UserRequest`  | Entrada HTTP. Pode ter Bean Validation (`@NotNull` etc.).               |
-| `UserResponse` | Saída HTTP.                                                             |
-| `UserFilter`   | Parâmetros de filtro para listagens.                                    |
-
-**Regra de import:**
-
-- `import` de tipos de `infrastructure` ou `entrypoints` no código Java é proibido.
-- `@link` no Javadoc apontando para a `JpaEntity` é permitido e encorajado.
-
-```java
-/**
- * DTO for {@link br.com.costa.miguel.keymaster.infrastructure.entity.UserJpa}
- */
-public class UserDomain { ...
-}
-```
-
----
-
-## Regras de conversão — obrigatórias
-
-**1. Controller nunca converte manualmente.**
-Toda conversão passa pelo `DtoMapper` injetado via construtor.
-
-```java
-// ❌ proibido
-return ResponseEntity.ok(UserResponse.builder()
-        .
-
-username(domain.getUsername()).
-
-build());
-
-// ✅ correto
-        return ResponseEntity.
-
-ok(userDtoMapper.toResponse(domain));
-```
-
-**2. DataProviderImpl nunca converte manualmente.**
-Toda conversão `Domain ↔ JpaEntity` passa pelo `JpaMapper`.
-
-**3. Cada conversão tem um mapper dedicado.**
-
-| Conversão            | Método               | Mapper      | Localização                |
-|----------------------|----------------------|-------------|----------------------------|
-| `Request → Domain`   | `toDomain(request)`  | `DtoMapper` | `entrypoints/rest/mapper/` |
-| `Domain → Response`  | `toResponse(domain)` | `DtoMapper` | `entrypoints/rest/mapper/` |
-| `Domain → JpaEntity` | `toJpa(domain)`      | `JpaMapper` | `infrastructure/mapper/`   |
-| `JpaEntity → Domain` | `toDomain(jpa)`      | `JpaMapper` | `infrastructure/mapper/`   |
-
----
-
-## Mappers (MapStruct)
-
-**Padrão obrigatório — sempre `abstract class`:**
-
-### DtoMapper (entrypoints)
-
-Métodos gerados conforme os endpoints que o controller expõe.
-Não há métodos obrigatórios fixos — adicionar apenas os necessários:
-
-```java
-
-@Mapper(
-        unmappedTargetPolicy = ReportingPolicy.WARN,
-        componentModel = MappingConstants.ComponentModel.SPRING
-)
-public abstract class UserDtoMapper {
-
-    // converte entrada HTTP → domínio interno
-    public abstract UserDomain toDomain(UserRequest request);
-
-    // converte domínio interno → saída HTTP
-    public abstract UserResponse toResponse(UserDomain domain);
-}
-```
-
-### JpaMapper (infrastructure)
-
-```java
-
-@Mapper(
-        unmappedTargetPolicy = ReportingPolicy.WARN,
-        componentModel = MappingConstants.ComponentModel.SPRING
-)
-public abstract class UserJpaMapper {
-
-    // converte domínio → entidade JPA para persistência
-    public abstract UserJpa toJpa(UserDomain domain);
-
-    // converte entidade JPA → domínio para uso nos use cases
-    public abstract UserDomain toDomain(UserJpa jpa);
-
-    // OPCIONAL — adicionar apenas quando o recurso tiver endpoint PATCH.
-    // Atualiza apenas os campos não-nulos do domain na entidade existente.
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
-    public abstract UserJpa partialUpdate(UserDomain domain, @MappingTarget UserJpa jpa);
-}
-```
-
-**Decisões de design:**
-
-| Decisão                             | Motivo                                                   |
-|-------------------------------------|----------------------------------------------------------|
-| `abstract class`                    | Permite `@AfterMapping` e `@Autowired` quando necessário |
-| `ReportingPolicy.WARN`              | Avisa no compilador sobre campos não mapeados            |
-| `toJpa` / `toDomain` / `toResponse` | Nomes explícitos sobre o tipo de saída                   |
-| `partialUpdate` opcional            | Só cria quando existir endpoint `PATCH` para o recurso   |
-
-**Campos com nomes diferentes exigem `@Mapping` explícito:**
-
-```java
-
-@Mapping(source = "id.tenantId", target = "tenantId")
-@Mapping(source = "tenant.name", target = "tenantName")
-public abstract UserTenantDomain toDomain(UserTenantJpa jpa);
-```
-
-**Configuração do JPA Buddy:**
-`Settings → JPA Buddy → Mapper → MapStruct` → Mapper type: `Abstract Class`
+- DTOs puros: sem `@Component`, sem lógica, sem imports de `infrastructure` ou `entrypoints`
+- `@link` no Javadoc para a `JpaEntity` é **permitido e encorajado**
+- `import` de `infrastructure` no código Java é **proibido**
 
 ---
 
@@ -317,19 +149,21 @@ HTTP POST /users  {body: UserRequest}
   │
   ▼
 UserController
-  │  userDtoMapper.toDomain(request)
+  │  userDtoMapper.toDomain(request)                        [DP-001, DP-004]
   ▼
 CreateUserUseCase.execute(UserDomain)
+  │  tenantDataProvider.findById(...)  → NotFoundException   [DP-002]
+  │  userDataProvider.findByKeycloakId(...) → AlreadyExistsException [DP-002]
   │  userDataProvider.save(domain)
+  │  userTenantDataProvider.save(userId, tenantId, ["user"])
   ▼
 UserDataProviderImpl
-  │  userJpaMapper.toJpa(domain)
+  │  userJpaMapper.toJpa(domain)                            [DP-001]
   │  userJpaRepository.save(jpa)
-  │  keycloakClient.createUser(domain)
-  │  userJpaMapper.toDomain(savedJpa)
+  │  userJpaMapper.toDomain(savedJpa)                       [DP-001]
   ▼
 UseCase devolve UserDomain
-  │  userDtoMapper.toResponse(domain)
+  │  userDtoMapper.toResponse(domain)                       [DP-001, DP-004]
   ▼
 HTTP 201  {body: UserResponse}
 ```
@@ -345,101 +179,193 @@ HTTP 201  {body: UserResponse}
 
 ---
 
-## Testes — quando usar cada tipo
-
-| Tipo                | Anotação                  | O que testa                  | Quando usar                           |
-|---------------------|---------------------------|------------------------------|---------------------------------------|
-| **Unitário**        | nenhuma (JUnit + Mockito) | Lógica isolada do use case   | Use cases com regras de negócio       |
-| **@DataJpaTest**    | `@DataJpaTest`            | Repository + JpaEntity       | Queries JPA/JDBC, migrations          |
-| **@WebMvcTest**     | `@WebMvcTest`             | Controller + HTTP + Security | Endpoints, status codes, serialização |
-| **@SpringBootTest** | `@SpringBootTest`         | Fluxo completo               | Fluxos críticos, smoke tests          |
-
-**Regras:**
-
-- Use cases → unitário com Mockito, sem Spring.
-- Controllers → `@WebMvcTest` + `@MockitoBean` nos use cases e mappers + `jwt()` mock.
-- Data providers → `@DataJpaTest` com H2.
-- End-to-end → `@SpringBootTest` com moderação.
-
-**Imports obrigatórios no Spring Boot 4:**
-
-```java
-// pacote novo — não usar o import do Spring Boot 3
-
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-
-// @MockBean foi removido no Spring Boot 4
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-```
-
-**Mock de JWT + MockitoBean:**
-
-```java
-
-@WebMvcTest(UserController.class)
-@Import(SecurityConfig.class)
-class UserControllerTest {
-
-    @MockitoBean  // use case
-    private CreateUserUseCase createUserUseCase;
-
-    @MockitoBean  // mapper injetado no controller — também precisa ser mockado
-    private UserDtoMapper userDtoMapper;
-
-    mockMvc.perform(
-
-    post("/endpoint")
-        .
-
-    with(jwt().
-
-    jwt(j ->j
-            .subject("user-id")
-            .
-
-    claim("realm_access",Map.of("roles", List.of("admin"))))))
-}
-```
-
----
-
 ## Convenções de nomenclatura
 
-| Componente                 | Sufixo             | Exemplo                |
-|----------------------------|--------------------|------------------------|
-| Controller                 | `Controller`       | `UserController`       |
-| Use case                   | `UseCase`          | `CreateUserUseCase`    |
-| DataProvider interface     | `DataProvider`     | `UserDataProvider`     |
-| DataProvider implementação | `DataProviderImpl` | `UserDataProviderImpl` |
-| Mapper entrypoint          | `DtoMapper`        | `UserDtoMapper`        |
-| Mapper infra               | `JpaMapper`        | `UserJpaMapper`        |
-| JPA Entity                 | `Jpa`              | `UserJpa`              |
-| JPA Repository             | `JpaRepository`    | `UserJpaRepository`    |
-| JDBC Repository            | `JdbcRepository`   | `UserJdbcRepository`   |
-| Domain DTO                 | `Domain`           | `UserDomain`           |
-| Request DTO                | `Request`          | `UserRequest`          |
-| Response DTO               | `Response`         | `UserResponse`         |
-| Filter DTO                 | `Filter`           | `UserFilter`           |
+| Componente                 | Sufixo             | Exemplo                                                    |
+|----------------------------|--------------------|------------------------------------------------------------|
+| Controller                 | `Controller`       | `UserController`                                           |
+| Use case                   | `UseCase`          | `CreateUserUseCase`                                        |
+| DataProvider interface     | `DataProvider`     | `UserDataProvider`                                         |
+| DataProvider implementação | `DataProviderImpl` | `UserDataProviderImpl`                                     |
+| Mapper entrypoint          | `DtoMapper`        | `UserDtoMapper`                                            |
+| Mapper infra               | `JpaMapper`        | `UserJpaMapper`                                            |
+| JPA Entity                 | `Jpa`              | `UserJpa`                                                  |
+| JPA Repository             | `JpaRepository`    | `UserJpaRepository`                                        |
+| JDBC Repository            | `JdbcRepository`   | `UserJdbcRepository`                                       |
+| Domain DTO                 | `Domain`           | `UserDomain`                                               |
+| Request DTO                | `Request`          | `UserRequest`                                              |
+| Response DTO               | `Response`         | `UserResponse`                                             |
+| Filter DTO                 | `Filter`           | `UserFilter`                                               |
+| Exceções                   | —                  | `NotFoundException`, `AlreadyExistsException` (ver DP-002) |
 
 ---
 
 ## Dependências principais (pom.xml)
 
-| Dependência                                                 | Motivo                                     |
-|-------------------------------------------------------------|--------------------------------------------|
-| `spring-boot-starter-webmvc`                                | REST controllers                           |
-| `spring-boot-starter-oauth2-resource-server`                | Validação de JWT recebido                  |
-| `spring-boot-starter-security-oauth2-client`                | client_credentials para Keycloak Admin API |
-| `spring-boot-starter-webflux`                               | WebClient para chamadas HTTP ao Keycloak   |
-| `spring-boot-starter-data-jpa`                              | JPA + Hibernate                            |
-| `spring-boot-starter-flyway` + `flyway-database-postgresql` | Migrations                                 |
-| `postgresql`                                                | Driver PostgreSQL                          |
-| `mapstruct` + `mapstruct-processor`                         | Geração de mappers em compile time         |
-| `lombok`                                                    | Redução de boilerplate                     |
-| `spring-boot-starter-test`                                  | JUnit + Mockito + MockMvc                  |
-| `spring-security-test`                                      | `jwt()` mock para testes de controller     |
-| `h2` (test)                                                 | Banco em memória para `@DataJpaTest`       |
+| Dependência                                                 | Motivo                                              |
+|-------------------------------------------------------------|-----------------------------------------------------|
+| `spring-boot-starter-webmvc`                                | REST controllers                                    |
+| `spring-boot-starter-oauth2-resource-server`                | Validação de JWT recebido                           |
+| `spring-boot-starter-security-oauth2-client`                | client_credentials para Keycloak Admin API          |
+| `spring-boot-starter-webflux`                               | WebClient para chamadas HTTP ao Keycloak            |
+| `spring-boot-starter-data-jpa`                              | JPA + Hibernate                                     |
+| `spring-boot-starter-flyway` + `flyway-database-postgresql` | Migrations                                          |
+| `postgresql`                                                | Driver PostgreSQL                                   |
+| `mapstruct` + `mapstruct-processor`                         | Geração de mappers em compile time                  |
+| `lombok`                                                    | Redução de boilerplate                              |
+| `spring-boot-starter-test`                                  | JUnit + Mockito + MockMvc                           |
+| `spring-boot-starter-webmvc-test`                           | `@WebMvcTest` no Spring Boot 4 (ver DP-003, DP-005) |
+| `spring-security-test`                                      | `jwt()` mock para testes de controller              |
+| `h2` (test)                                                 | Banco em memória para `@DataJpaTest`                |
 
 ---
 
-*Última atualização: Sprint 1 — Spring Boot 4: @MockBean→@MockitoBean, WebMvcTest pacote novo*
+## ══════════════════════════════════════════════════
+
+## DECISÕES DE PADRÃO (DP)
+
+## ══════════════════════════════════════════════════
+
+> Ao surgir um padrão novo, adicionar uma entrada aqui.
+> Formato: `[DP-NNN] Título`, contexto, decisão, exemplos.
+> O `CLAUDE.md` não duplica estas decisões — apenas lista os IDs relevantes.
+
+---
+
+### [DP-001] Mappers — abstract class, nomenclatura e regras de ignore
+
+**Decisão:** todos os mappers MapStruct são `abstract class`, nunca `interface`.
+
+**Motivo:** permite `@AfterMapping` e `@Autowired` quando necessário, sem custo extra.
+
+**Anotação obrigatória em todos os mappers:**
+
+```java
+@Mapper(
+        unmappedTargetPolicy = ReportingPolicy.WARN,
+        componentModel = MappingConstants.ComponentModel.SPRING
+)
+```
+
+**Nomenclatura de métodos:**
+
+| Mapper      | Método                       | Direção                                                |
+|-------------|------------------------------|--------------------------------------------------------|
+| `DtoMapper` | `toDomain(request)`          | Request → Domain                                       |
+| `DtoMapper` | `toResponse(domain)`         | Domain → Response                                      |
+| `JpaMapper` | `toJpa(domain)`              | Domain → JpaEntity                                     |
+| `JpaMapper` | `toDomain(jpa)`              | JpaEntity → Domain                                     |
+| `JpaMapper` | `partialUpdate(domain, jpa)` | PATCH — **opcional**, só quando existir endpoint PATCH |
+
+**Campos sem correspondência devem ser ignorados explicitamente** para evitar warnings:
+
+```java
+// Exemplo: UserJpaMapper
+@Mapping(target = "tenants", ignore = true)   // populado separadamente pelo DataProvider
+@Mapping(target = "tenantId", ignore = true)  // campo de transporte, não existe no banco
+public abstract UserDomain toDomain(UserJpa jpa);
+
+@Mapping(target = "userTenants", ignore = true) // relacionamento gerenciado pelo DataProvider
+public abstract UserJpa toJpa(UserDomain domain);
+```
+
+**`uses` só é necessário** quando o MapStruct precisa converter um tipo aninhado automaticamente.
+Se o campo aninhado for populado manualmente pelo DataProvider, `uses` não é necessário.
+
+**Configuração IntelliJ JPA Buddy:**
+`Settings → JPA Buddy → Mapper → MapStruct` → Mapper type: `Abstract Class`
+
+---
+
+### [DP-002] Exceções — classes genéricas + ErrorMessages
+
+**Decisão:** não criar uma classe de exceção por entidade. Usar duas classes genéricas
+com mensagens centralizadas em `ErrorMessages`.
+
+**Motivação:** `UserNotFoundException`, `TenantNotFoundException` etc. têm estrutura idêntica.
+Criar uma classe por entidade gera código repetido sem valor.
+
+**Classes disponíveis em `infrastructure/exception/`:**
+
+```java
+// Para recursos não encontrados → HTTP 404
+throw new NotFoundException(ErrorMessages.USER_NOT_FOUND_BY_ID, id);
+throw new
+
+NotFoundException(ErrorMessages.TENANT_NOT_FOUND_BY_NAME, name);
+
+// Para duplicatas → HTTP 409
+throw new
+
+AlreadyExistsException(ErrorMessages.USER_ALREADY_EXISTS, keycloakId);
+```
+
+**Ao adicionar nova mensagem**, registrar apenas em `ErrorMessages.java`:
+
+```java
+public static final String RECURSO_NOT_FOUND = "Recurso não encontrado: %s";
+```
+
+**Mapeamento HTTP no `GlobalExceptionHandler`:**
+
+| Exceção                           | Status |
+|-----------------------------------|--------|
+| `JwtException`                    | 401    |
+| `NotFoundException`               | 404    |
+| `AlreadyExistsException`          | 409    |
+| `MethodArgumentNotValidException` | 400    |
+| `MissingRequestHeaderException`   | 400    |
+| `Exception` (fallback)            | 500    |
+
+---
+
+### [DP-003] Testes — tipo por camada e nomenclatura
+
+**Decisão:** cada camada tem seu tipo de teste. Nunca usar `@SpringBootTest` onde `@WebMvcTest` basta.
+
+| Camada        | Tipo              | Anotação                          |
+|---------------|-------------------|-----------------------------------|
+| Use case      | Unitário          | nenhuma — JUnit + Mockito         |
+| Controller    | `@WebMvcTest`     | `spring-boot-starter-webmvc-test` |
+| Repository    | `@DataJpaTest`    | H2 em memória                     |
+| Fluxo crítico | `@SpringBootTest` | moderação                         |
+
+**Regra `@WebMvcTest`:** todos os beans injetados no controller precisam de `@MockitoBean`
+— use cases **e** mappers.
+
+**Nomenclatura:** `deve[Resultado]Quando[Condição]`, `@DisplayName` em português, estrutura AAA.
+
+---
+
+### [DP-004] Conversão — controller nunca converte manualmente
+
+**Decisão:** o controller delega toda conversão ao `DtoMapper`. Sem builder, setters ou
+construtores manuais no controller.
+
+```java
+// ❌ proibido no controller
+return ResponseEntity.ok(TokenResponse.builder().
+
+username(domain.getUsername()).
+
+build());
+
+// ✅ correto
+        return ResponseEntity.
+
+ok(tokenDtoMapper.toResponse(domain));
+```
+
+---
+
+### [DP-005] Spring Boot 4 — mudanças de API
+
+| Mudança              | Spring Boot 3                          | Spring Boot 4                     |
+|----------------------|----------------------------------------|-----------------------------------|
+| Mock em testes       | `@MockBean`                            | `@MockitoBean`                    |
+| Pacote `@WebMvcTest` | `o.s.b.test.autoconfigure.web.servlet` | `o.s.b.webmvc.test.autoconfigure` |
+| Starter teste MVC    | não separado                           | `spring-boot-starter-webmvc-test` |
+
+---
+
+*Última atualização: Sprint 2 — DP-002 exceções genéricas, DP-001 regras de @Mapping ignore*

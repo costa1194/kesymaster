@@ -1,8 +1,7 @@
 package br.com.costa.miguel.keymaster.infrastructure.config;
 
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserAlreadyExistsException;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.AlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -15,16 +14,6 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Tratamento centralizado de exceções.
- * Formato padrão de erro:
- * {
- * "timestamp": "...",
- * "status": 404,
- * "error": "Not Found",
- * "message": "Usuário não encontrado: ..."
- * }
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -35,22 +24,15 @@ public class GlobalExceptionHandler {
                 .body(errorBody(HttpStatus.UNAUTHORIZED, "Token inválido ou expirado"));
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleUserNotFound(UserNotFoundException ex) {
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NotFoundException ex) {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(errorBody(HttpStatus.NOT_FOUND, ex.getMessage()));
     }
 
-    @ExceptionHandler(TenantNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleTenantNotFound(TenantNotFoundException ex) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(errorBody(HttpStatus.NOT_FOUND, ex.getMessage()));
-    }
-
-    @ExceptionHandler(UserAlreadyExistsException.class)
-    public ResponseEntity<Map<String, Object>> handleUserAlreadyExists(UserAlreadyExistsException ex) {
+    @ExceptionHandler(AlreadyExistsException.class)
+    public ResponseEntity<Map<String, Object>> handleAlreadyExists(AlreadyExistsException ex) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(errorBody(HttpStatus.CONFLICT, ex.getMessage()));

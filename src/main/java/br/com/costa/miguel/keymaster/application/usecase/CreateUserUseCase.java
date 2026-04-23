@@ -5,23 +5,14 @@ import br.com.costa.miguel.keymaster.application.dataprovider.UserDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserTenantDataProvider;
 import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserAlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.AlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Criação manual de usuário com vínculo a tenant — Sprint 2.
- *
- * Fluxo:
- *   1. Valida que o tenant existe
- *   2. Valida que o keycloakId ainda não está cadastrado
- *   3. Persiste o usuário
- *   4. Cria o vínculo user-tenant com role padrão ["user"]
- *   5. Retorna o domain com os tenants populados
- */
 @Component
 @RequiredArgsConstructor
 public class CreateUserUseCase {
@@ -33,23 +24,18 @@ public class CreateUserUseCase {
     private final UserTenantDataProvider userTenantDataProvider;
 
     public UserDomain execute(UserDomain domain) {
-        // 1. Tenant deve existir previamente — não cria automaticamente
         TenantDomain tenant = tenantDataProvider.findById(domain.getTenantId())
-                .orElseThrow(() -> new TenantNotFoundException(domain.getTenantId()));
+                .orElseThrow(() -> new NotFoundException(
+                        ErrorMessages.TENANT_NOT_FOUND_BY_ID, domain.getTenantId()));
 
-        // 2. keycloakId único — evita duplicata
         userDataProvider.findByKeycloakId(domain.getKeycloakId())
-                .ifPresent(existing -> {
-                    throw new UserAlreadyExistsException(domain.getKeycloakId());
+                .ifPresent(_ -> {
+                    throw new AlreadyExistsException(
+                            ErrorMessages.USER_ALREADY_EXISTS, domain.getKeycloakId());
                 });
 
-        // 3. Persiste o usuário
         UserDomain saved = userDataProvider.save(domain);
-
-        // 4. Cria vínculo com role padrão
         userTenantDataProvider.save(saved.getId(), tenant.getId(), DEFAULT_ROLES);
-
-        // 5. Retorna com tenants populados
         saved.setTenants(userTenantDataProvider.findAllByUserId(saved.getId()));
         return saved;
     }
