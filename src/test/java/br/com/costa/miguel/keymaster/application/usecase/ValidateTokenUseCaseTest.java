@@ -7,7 +7,7 @@ import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.TokenValidationDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserTenantDomain;
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,10 +35,14 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ValidateTokenUseCaseTest {
 
-    @Mock private JwtDecoder jwtDecoder;
-    @Mock private UserDataProvider userDataProvider;
-    @Mock private TenantDataProvider tenantDataProvider;
-    @Mock private UserTenantDataProvider userTenantDataProvider;
+    @Mock
+    private JwtDecoder jwtDecoder;
+    @Mock
+    private UserDataProvider userDataProvider;
+    @Mock
+    private TenantDataProvider tenantDataProvider;
+    @Mock
+    private UserTenantDataProvider userTenantDataProvider;
 
     @InjectMocks
     private ValidateTokenUseCase validateTokenUseCase;
@@ -114,7 +118,7 @@ class ValidateTokenUseCaseTest {
 
         // Assert
         assertThat(result.isValid()).isTrue();
-        assertThat(result.isTenantLinked()).isFalse(); // vínculo era novo
+        assertThat(result.isTenantLinked()).isFalse();
         verify(userDataProvider).save(any());
         verify(userTenantDataProvider).save(eq(USER_ID), eq(TENANT_ID), eq(List.of("user")));
     }
@@ -147,7 +151,7 @@ class ValidateTokenUseCaseTest {
     }
 
     @Test
-    @DisplayName("execute — deve lançar TenantNotFoundException quando tenant não existe")
+    @DisplayName("execute — deve lançar NotFoundException quando tenant não existe")
     void deveLancarExcecaoQuandoTenantNaoExiste() {
         // Arrange
         Jwt jwt = buildJwt(Map.of());
@@ -156,7 +160,7 @@ class ValidateTokenUseCaseTest {
 
         // Act & Assert
         assertThatThrownBy(() -> validateTokenUseCase.execute(RAW_TOKEN, TENANT_NAME))
-                .isInstanceOf(TenantNotFoundException.class)
+                .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining(TENANT_NAME);
     }
 

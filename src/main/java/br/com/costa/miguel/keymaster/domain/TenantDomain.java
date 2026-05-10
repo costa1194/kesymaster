@@ -11,7 +11,7 @@ import java.util.UUID;
  * DTO for {@link br.com.costa.miguel.keymaster.infrastructure.entity.TenantJpa}
  */
 @Data
-@Builder
+@Builder(toBuilder = true)
 @AllArgsConstructor
 @NoArgsConstructor
 public class TenantDomain {

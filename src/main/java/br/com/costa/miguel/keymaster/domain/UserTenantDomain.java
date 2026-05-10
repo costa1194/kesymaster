@@ -18,6 +18,7 @@ import java.util.UUID;
 @NoArgsConstructor
 public class UserTenantDomain {
 
+    private UUID userId;
     private UUID tenantId;
     private String tenantName;
     private List<String> roles;

@@ -13,4 +13,6 @@ public interface UserTenantJpaRepository extends JpaRepository<UserTenantJpa, Us
     Optional<UserTenantJpa> findByIdUserIdAndIdTenantId(UUID userId, UUID tenantId);
 
     List<UserTenantJpa> findAllByIdUserId(UUID userId);
+
+    void deleteByIdUserIdAndIdTenantId(UUID userId, UUID tenantId);
 }

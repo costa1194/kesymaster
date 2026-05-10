@@ -6,8 +6,8 @@ import br.com.costa.miguel.keymaster.application.dataprovider.UserTenantDataProv
 import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserTenantDomain;
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserAlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.AlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,7 +82,7 @@ class CreateUserUseCaseTest {
     }
 
     @Test
-    @DisplayName("execute — deve lançar TenantNotFoundException quando tenant não existe")
+    @DisplayName("execute — deve lançar NotFoundException quando tenant não existe")
     void deveLancarExcecaoQuandoTenantNaoExiste() {
         // Arrange
         UserDomain request = buildRequest();
@@ -90,14 +90,14 @@ class CreateUserUseCaseTest {
 
         // Act & Assert
         assertThatThrownBy(() -> createUserUseCase.execute(request))
-                .isInstanceOf(TenantNotFoundException.class)
+                .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining(TENANT_ID.toString());
 
         verify(userDataProvider, never()).save(any());
     }
 
     @Test
-    @DisplayName("execute — deve lançar UserAlreadyExistsException quando keycloakId já cadastrado")
+    @DisplayName("execute — deve lançar AlreadyExistsException quando keycloakId já cadastrado")
     void deveLancarExcecaoQuandoKeycloakIdJaExiste() {
         // Arrange
         UserDomain request = buildRequest();
@@ -109,7 +109,7 @@ class CreateUserUseCaseTest {
 
         // Act & Assert
         assertThatThrownBy(() -> createUserUseCase.execute(request))
-                .isInstanceOf(UserAlreadyExistsException.class)
+                .isInstanceOf(AlreadyExistsException.class)
                 .hasMessageContaining(KEYCLOAK_ID);
 
         verify(userDataProvider, never()).save(any());

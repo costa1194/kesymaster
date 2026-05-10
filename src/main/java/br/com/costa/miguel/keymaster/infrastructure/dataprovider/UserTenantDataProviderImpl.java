@@ -57,4 +57,22 @@ public class UserTenantDataProviderImpl implements UserTenantDataProvider {
                 .map(userTenantJpaMapper::toDomain)
                 .toList();
     }
+
+    @Override
+    public UserTenantDomain addRoles(UUID userId, UUID tenantId, List<String> roles) {
+        UserTenantJpa jpa = userTenantJpaRepository
+                .findByIdUserIdAndIdTenantId(userId, tenantId)
+                .orElseThrow();
+
+        List<String> merged = new java.util.ArrayList<>(jpa.getRoles());
+        roles.forEach(r -> { if (!merged.contains(r)) merged.add(r); });
+        jpa.setRoles(merged);
+
+        return userTenantJpaMapper.toDomain(userTenantJpaRepository.save(jpa));
+    }
+
+    @Override
+    public void deleteByUserIdAndTenantId(UUID userId, UUID tenantId) {
+        userTenantJpaRepository.deleteByIdUserIdAndIdTenantId(userId, tenantId);
+    }
 }

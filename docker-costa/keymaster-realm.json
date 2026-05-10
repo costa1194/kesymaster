@@ -35,7 +35,9 @@
         "offline_access",
         "organization",
         "microprofile-jwt"
-      ]
+      ],
+      "serviceAccountsEnabled": true,
+      "secret": "keymaster-secret"
     }
   ],
   "groups": [
@@ -47,23 +49,74 @@
     }
   ],
   "roles": {
-    "realm": []
+    "realm": [
+      {
+        "id": "role-admin-id",
+        "name": "admin",
+        "description": "Administrador do sistema",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "Miguel-Costa"
+      },
+      {
+        "id": "role-user-id",
+        "name": "user",
+        "description": "Usu\u00e1rio padr\u00e3o",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "Miguel-Costa"
+      }
+    ]
   },
   "users": [
     {
+      "id": "test-admin-user-id",
       "username": "admin",
-      "email": "miguel.costa@teste.com",
-      "firstName": "Admin",
-      "lastName": "Keymaster",
       "enabled": true,
       "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Costa",
+      "email": "admin@keymaster.dev",
+      "realmRoles": [
+        "admin"
+      ],
       "credentials": [
         {
           "type": "password",
-          "value": "241194",
-          "temporary": false
+          "temporary": false,
+          "value": "Admin@123"
+        }
+      ]
+    },
+    {
+      "id": "test-regular-user-id",
+      "username": "miguel",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Miguel",
+      "lastName": "Costa",
+      "email": "miguel@keymaster.dev",
+      "realmRoles": [
+        "user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "User@123"
         }
       ]
     }
-  ]
+  ],
+  "clientScopeMappings": {},
+  "scopeMappings": [],
+  "serviceAccountClientMappings": {
+    "keymaster": {
+      "id": "059fd3fd-4212-49d1-82db-7813652f3551",
+      "client": "keymaster",
+      "roles": [
+        "admin"
+      ]
+    }
+  }
 }

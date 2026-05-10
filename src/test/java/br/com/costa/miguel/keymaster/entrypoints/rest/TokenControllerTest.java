@@ -5,7 +5,8 @@ import br.com.costa.miguel.keymaster.domain.TokenResponse;
 import br.com.costa.miguel.keymaster.domain.TokenValidationDomain;
 import br.com.costa.miguel.keymaster.entrypoints.rest.mapper.TokenDtoMapper;
 import br.com.costa.miguel.keymaster.infrastructure.config.SecurityConfig;
-import br.com.costa.miguel.keymaster.infrastructure.exception.TenantNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -104,7 +105,7 @@ class TokenControllerTest {
     @DisplayName("POST /auth/validate — deve retornar 404 quando tenant não existe")
     void deveRetornar404QuandoTenantNaoExiste() throws Exception {
         when(validateTokenUseCase.execute(anyString(), anyString()))
-                .thenThrow(new TenantNotFoundException(TENANT_NAME));
+                .thenThrow(new NotFoundException(ErrorMessages.TENANT_NOT_FOUND_BY_NAME, TENANT_NAME));
 
         mockMvc.perform(post("/auth/validate")
                         .with(jwt())

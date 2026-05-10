@@ -20,4 +20,10 @@ public interface UserTenantDataProvider {
 
     /** Retorna todos os tenants de um usuário. */
     List<UserTenantDomain> findAllByUserId(UUID userId);
+
+    /** Adiciona roles ao vínculo existente, ignorando duplicatas. */
+    UserTenantDomain addRoles(UUID userId, UUID tenantId, List<String> roles);
+
+    /** Remove o vínculo entre usuário e tenant. */
+    void deleteByUserIdAndTenantId(UUID userId, UUID tenantId);
 }

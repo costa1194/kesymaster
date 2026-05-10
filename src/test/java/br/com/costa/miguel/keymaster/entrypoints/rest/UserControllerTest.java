@@ -7,8 +7,9 @@ import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserResponse;
 import br.com.costa.miguel.keymaster.entrypoints.rest.mapper.UserDtoMapper;
 import br.com.costa.miguel.keymaster.infrastructure.config.SecurityConfig;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserAlreadyExistsException;
-import br.com.costa.miguel.keymaster.infrastructure.exception.UserNotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.AlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,14 +38,10 @@ class UserControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean
-    private CreateUserUseCase createUserUseCase;
-    @MockitoBean
-    private GetUserUseCase getUserUseCase;
-    @MockitoBean
-    private UpdateUserStatusUseCase updateUserStatusUseCase;
-    @MockitoBean
-    private UserDtoMapper userDtoMapper;
+    @MockitoBean private CreateUserUseCase createUserUseCase;
+    @MockitoBean private GetUserUseCase getUserUseCase;
+    @MockitoBean private UpdateUserStatusUseCase updateUserStatusUseCase;
+    @MockitoBean private UserDtoMapper userDtoMapper;
 
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID TENANT_ID = UUID.randomUUID();
@@ -91,7 +88,7 @@ class UserControllerTest {
     void deveRetornar409QuandoUsuarioJaExiste() throws Exception {
         when(userDtoMapper.toDomain(any())).thenReturn(UserDomain.builder().build());
         when(createUserUseCase.execute(any()))
-                .thenThrow(new UserAlreadyExistsException("kc-uuid-123"));
+                .thenThrow(new AlreadyExistsException(ErrorMessages.USER_ALREADY_EXISTS, "kc-uuid-123"));
 
         mockMvc.perform(post("/users")
                         .with(jwt())
@@ -136,7 +133,7 @@ class UserControllerTest {
     @DisplayName("GET /users/{id} — deve retornar 404 quando usuário não encontrado")
     void deveRetornar404QuandoUsuarioNaoEncontrado() throws Exception {
         when(getUserUseCase.execute(USER_ID))
-                .thenThrow(new UserNotFoundException(USER_ID));
+                .thenThrow(new NotFoundException(ErrorMessages.USER_NOT_FOUND_BY_ID, USER_ID));
 
         mockMvc.perform(get("/users/{id}", USER_ID)
                         .with(jwt()))

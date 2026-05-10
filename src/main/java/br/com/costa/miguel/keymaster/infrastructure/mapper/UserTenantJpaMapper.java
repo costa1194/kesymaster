@@ -13,6 +13,7 @@ import org.mapstruct.ReportingPolicy;
 )
 public abstract class UserTenantJpaMapper {
 
+    @Mapping(source = "id.userId", target = "userId")
     @Mapping(source = "id.tenantId", target = "tenantId")
     @Mapping(source = "tenant.name", target = "tenantName")
     public abstract UserTenantDomain toDomain(UserTenantJpa jpa);
