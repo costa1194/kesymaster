@@ -1,5 +1,6 @@
 package br.com.costa.miguel.keymaster.entrypoints.rest;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
  * Este controller NÃO vai existir em produção. Ele será removido ao final da Sprint 0
  * após os testes confirmarem que a autenticação está correta.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/test")
 public class TestController {
@@ -34,6 +36,7 @@ public class TestController {
      */
     @GetMapping
     public ResponseEntity<String> test(Authentication authentication) {
+        log.info("GET para checar autenticação - username={}", authentication.getName());
         return ResponseEntity.ok("Usuário autenticado: " + authentication.getName());
     }
 
@@ -44,6 +47,7 @@ public class TestController {
      */
     @GetMapping("/claims")
     public ResponseEntity<Map<String, Object>> claims(Authentication authentication) {
+        log.info("GET para inspecionar claims do token - username={}", authentication.getName());
         // O principal do resource server é sempre um Jwt quando configurado corretamente
         if (authentication.getPrincipal() instanceof Jwt jwt) {
             return ResponseEntity.ok(jwt.getClaims());
@@ -58,6 +62,7 @@ public class TestController {
      */
     @GetMapping("/roles")
     public ResponseEntity<Map<String, Object>> roles(Authentication authentication) {
+        log.info("GET para inspecionar roles do usuário - username={}", authentication.getName());
         var roles = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList());

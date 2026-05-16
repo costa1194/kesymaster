@@ -8,6 +8,7 @@ import br.com.costa.miguel.keymaster.domain.UserTenantRolesRequest;
 import br.com.costa.miguel.keymaster.entrypoints.rest.mapper.UserTenantDtoMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 public class UserTenantController {
@@ -36,6 +38,7 @@ public class UserTenantController {
             @PathVariable UUID tenantId,
             @PathVariable UUID userId,
             @RequestBody @Valid UserTenantRolesRequest request) {
+        log.info("POST para atribuir roles ao usuário no tenant - tenantId={}, userId={}, roles={}", tenantId, userId, request.getRoles());
         return ResponseEntity.ok(
                 userTenantDtoMapper.toResponse(
                         assignUserTenantRolesUseCase.execute(userId, tenantId, request.getRoles())));
@@ -43,6 +46,7 @@ public class UserTenantController {
 
     @GetMapping("/users/{id}/tenants")
     public ResponseEntity<List<UserTenantResponse>> getUserTenants(@PathVariable UUID id) {
+        log.info("GET para listar tenants do usuário - userId={}", id);
         return ResponseEntity.ok(
                 getUserTenantsUseCase.execute(id)
                         .stream()
@@ -55,6 +59,7 @@ public class UserTenantController {
     public ResponseEntity<Void> removeUserTenant(
             @PathVariable UUID tenantId,
             @PathVariable UUID userId) {
+        log.info("DELETE para remover usuário do tenant - tenantId={}, userId={}", tenantId, userId);
         removeUserTenantUseCase.execute(userId, tenantId);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }

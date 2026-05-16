@@ -65,6 +65,7 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 - **[DP-003]** Testes: unitário para use case, `@WebMvcTest` para controller, `@DataJpaTest` para repositório
 - **[DP-004]** Controller nunca converte manualmente — sempre delegar ao `DtoMapper`
 - **[DP-005]** Spring Boot 4: `@MockitoBean` (não `@MockBean`), pacote novo do `@WebMvcTest`
+- **[DP-006]** Logging: `@Slf4j` em todo controller, `log.info` como primeira linha de cada endpoint no formato `"MÉTODO para {descrição} - atributo=valor"`
 
 ---
 
@@ -124,6 +125,10 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 - `UserTenantJpaId` sem campos `userId` e `tenantId`
 - `command: start-dev` sem `--import-realm` no Docker
 - Volume Keycloak em `/opt/keycloak/data/import/` — usar `/opt/keycloak/import/`
+- `log.info` com concatenação de string — usar `{}` **(DP-006)**
+- Logar token, senha ou secret em qualquer nível — dados sensíveis nunca vão para o log **(DP-006)**
+- Endpoint sem `log.info` como primeira instrução **(DP-006)**
+- Controller sem `@Slf4j` quando tiver endpoints **(DP-006)**
 
 ---
 
@@ -143,9 +148,10 @@ Quando uma decisão de padrão for tomada na sessão:
 1. Desenvolvedor envia o zip do projeto atualizado
 2. IA lê todos os arquivos antes de qualquer ação
 3. IA reporta estado: correto, ajustes necessários, violações de DP
-4. Trabalho em arquivos individuais ou zip — nunca só no chat
-5. Padrões novos → `docs/ARCHITECTURE.md` (DP) + seção 3 deste arquivo
-6. Ao fechar sprint → atualizar `docs/CHANGELOG.md`
+4. **IA apresenta plano de execução detalhado (arquivos, mudanças, ordem) e aguarda confirmação antes de qualquer modificação**
+5. Trabalho em arquivos individuais ou zip — nunca só no chat
+6. Padrões novos → `docs/ARCHITECTURE.md` (DP) + seção 3 deste arquivo
+7. Ao fechar sprint → atualizar `docs/CHANGELOG.md`
 
 ---
 

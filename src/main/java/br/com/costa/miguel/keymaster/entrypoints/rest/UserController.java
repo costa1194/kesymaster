@@ -9,6 +9,7 @@ import br.com.costa.miguel.keymaster.domain.UserStatusRequest;
 import br.com.costa.miguel.keymaster.entrypoints.rest.mapper.UserDtoMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+@Slf4j
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<UserResponse> create(@RequestBody @Valid UserRequest request) {
+        log.info("POST para criar usuário - username={}, email={}", request.getUsername(), request.getEmail());
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(userDtoMapper.toResponse(
@@ -42,6 +45,7 @@ public class UserController {
 
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> findById(@PathVariable UUID id) {
+        log.info("GET para buscar usuário - id={}", id);
         return ResponseEntity.ok(
                 userDtoMapper.toResponse(
                         getUserUseCase.execute(id)));
@@ -51,6 +55,7 @@ public class UserController {
     public ResponseEntity<UserResponse> updateStatus(
             @PathVariable UUID id,
             @RequestBody @Valid UserStatusRequest request) {
+        log.info("PATCH para atualizar status do usuário - id={}, active={}", id, request.getActive());
         return ResponseEntity.ok(
                 userDtoMapper.toResponse(
                         updateUserStatusUseCase.execute(id, request.getActive())));

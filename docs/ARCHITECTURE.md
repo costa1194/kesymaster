@@ -368,4 +368,34 @@ ok(tokenDtoMapper.toResponse(domain));
 
 ---
 
-*Última atualização: Sprint 2 — DP-002 exceções genéricas, DP-001 regras de @Mapping ignore*
+### [DP-006] Logging em controllers — padrão obrigatório
+
+**Decisão:** todo método de endpoint deve ter `log.info` como primeira instrução, usando `@Slf4j` do Lombok.
+
+**Formato obrigatório:**
+
+```
+"MÉTODO para {descrição da função} - atributo=valor, atributo=valor"
+```
+
+**Exemplos:**
+
+```java
+log.info("POST para criar usuário - username={}, email={}", request.getUsername(), request.getEmail());
+log.info("GET para buscar tenant - id={}", id);
+log.info("PATCH para atualizar status do usuário - id={}, active={}", id, request.getActive());
+log.info("DELETE para remover usuário do tenant - tenantId={}, userId={}", tenantId, userId);
+log.info("POST para validar token - tenantName={}", tenantName);
+```
+
+**Regras:**
+
+- Usar `@Slf4j` (Lombok) na classe — nunca declarar `Logger` manualmente
+- Nunca logar dados sensíveis: tokens, senhas, secrets
+- Sempre usar placeholders `{}` — nunca concatenação de string
+- A descrição deve ser em português e descrever a função do endpoint
+- Endpoints sem atributos relevantes usam apenas a descrição: `log.info("GET para listar tenants ativos")`
+
+---
+
+*Última atualização: Sprint 2 — DP-006 logging em controllers*
