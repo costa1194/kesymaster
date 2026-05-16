@@ -30,8 +30,8 @@ public class UserTenantDataProviderImpl implements UserTenantDataProvider {
     @Override
     public UserTenantDomain save(UUID userId, UUID tenantId, List<String> roles) {
         // Busca as referências JPA para montar o relacionamento
-        UserJpa user = userJpaRepository.getReferenceById(userId);
-        TenantJpa tenant = tenantJpaRepository.getReferenceById(tenantId);
+        UserJpa user = userJpaRepository.findById(userId).orElseThrow();
+        TenantJpa tenant = tenantJpaRepository.findById(tenantId).orElseThrow();
 
         UserTenantJpa jpa = new UserTenantJpa();
         jpa.setId(new UserTenantJpaId(userId, tenantId));
@@ -65,7 +65,9 @@ public class UserTenantDataProviderImpl implements UserTenantDataProvider {
                 .orElseThrow();
 
         List<String> merged = new java.util.ArrayList<>(jpa.getRoles());
-        roles.forEach(r -> { if (!merged.contains(r)) merged.add(r); });
+        roles.forEach(r -> {
+            if (!merged.contains(r)) merged.add(r);
+        });
         jpa.setRoles(merged);
 
         return userTenantJpaMapper.toDomain(userTenantJpaRepository.save(jpa));

@@ -116,14 +116,15 @@
 - `GetUserTenantsUseCase` — valida usuário e retorna todos os vínculos com tenants e roles
 - `RemoveUserTenantUseCase` — valida tenant, usuário e vínculo antes de remover
 - `UserTenantController` — três endpoints:
-  - `POST /tenants/{tenantId}/users/{userId}/roles` (`ROLE_admin`)
-  - `GET /users/{id}/tenants` (autenticado)
-  - `DELETE /tenants/{tenantId}/users/{userId}` (`ROLE_admin`, retorna `204`)
+    - `POST /tenants/{tenantId}/users/{userId}/roles` (`ROLE_admin`)
+    - `GET /users/{id}/tenants` (autenticado)
+    - `DELETE /tenants/{tenantId}/users/{userId}` (`ROLE_admin`, retorna `204`)
 - `UserTenantDtoMapper` — `toResponse(domain)` — `abstract class`, `componentModel = SPRING`
 - `UserTenantResponse` — DTO de saída com `userId`, `tenantId`, `tenantName`, `roles`, `grantedAt`
 - `UserTenantRolesRequest` — DTO de entrada com `roles` (`@NotEmpty`)
 - `UserTenantDataProvider` evoluído — `addRoles(userId, tenantId, roles)`, `deleteByUserIdAndTenantId`
-- `UserTenantDataProviderImpl` — `addRoles` deduplica roles em memória antes de persistir; `delete` delega ao repositório
+- `UserTenantDataProviderImpl` — `addRoles` deduplica roles em memória antes de persistir; `delete` delega ao
+  repositório
 - `UserTenantJpaRepository` — `deleteByIdUserIdAndIdTenantId`
 - `UserTenantJpaMapper` evoluído — mapeia `id.userId → userId` além de `tenantId` e `tenantName`
 - `UserTenantDomain` evoluído — campo `userId` adicionado
@@ -132,6 +133,28 @@
 - Testes: `AssignUserTenantRolesUseCaseTest` (5 cenários), `GetUserTenantsUseCaseTest` (3 cenários),
   `RemoveUserTenantUseCaseTest` (4 cenários), `UserTenantControllerTest` (11 cenários, cobre 401/403/404/204)
 - `docs/POSTMAN-ENDPOINTS.md` — documentação completa dos endpoints para Postman
+
+---
+
+---
+
+## Sprint 4 — Correções de Runtime (testes pós-entrega)
+
+**Bugs encontrados e corrigidos durante testes no Postman:**
+
+- **`SecurityConfig` — converter de roles reescrito:**
+  `JwtGrantedAuthoritiesConverter.setAuthoritiesClaimName("realm_access.roles")` não navega em claims aninhados no
+  Spring Security 6.x+ — substituído por lambda que acessa `jwt.getClaimAsMap("realm_access")` diretamente e mapeia para
+  `SimpleGrantedAuthority("ROLE_" + role)`
+- **`GlobalExceptionHandler` — handler para `AuthorizationDeniedException`:** no Spring Boot 4 essa exceção não é
+  interceptada pelo filtro de segurança e chegava no handler genérico como 500; adicionado handler explícito retornando
+  403
+- **`ValidateTokenUseCase` linha 39 — `findByName` → `findByClientId`:** o header `X-Tenant-ID` carrega o `clientId`,
+  não o `name`; a busca estava usando o método errado
+- **`UserTenantJpaRepository` — `JOIN FETCH` nas queries:** `findByIdUserIdAndIdTenantId` e `findAllByIdUserId` não
+  carregavam o relacionamento `tenant` (lazy por padrão); o mapper acessa `tenant.name`, causando
+  `LazyInitializationException` fora da sessão JPA; corrigido com
+  `@Query("SELECT ut FROM UserTenantJpa ut JOIN FETCH ut.tenant WHERE ...")`
 
 ---
 

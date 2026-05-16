@@ -398,4 +398,4 @@ log.info("POST para validar token - tenantName={}", tenantName);
 
 ---
 
-*Última atualização: Sprint 2 — DP-006 logging em controllers*
+*Última atualização: Sprint 4 — vínculos manuais user-tenant*

@@ -65,7 +65,8 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 - **[DP-003]** Testes: unitário para use case, `@WebMvcTest` para controller, `@DataJpaTest` para repositório
 - **[DP-004]** Controller nunca converte manualmente — sempre delegar ao `DtoMapper`
 - **[DP-005]** Spring Boot 4: `@MockitoBean` (não `@MockBean`), pacote novo do `@WebMvcTest`
-- **[DP-006]** Logging: `@Slf4j` em todo controller, `log.info` como primeira linha de cada endpoint no formato `"MÉTODO para {descrição} - atributo=valor"`
+- **[DP-006]** Logging: `@Slf4j` em todo controller, `log.info` como primeira linha de cada endpoint no formato
+  `"MÉTODO para {descrição} - atributo=valor"`
 
 ---
 
@@ -129,6 +130,15 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 - Logar token, senha ou secret em qualquer nível — dados sensíveis nunca vão para o log **(DP-006)**
 - Endpoint sem `log.info` como primeira instrução **(DP-006)**
 - Controller sem `@Slf4j` quando tiver endpoints **(DP-006)**
+- `AuthorizationDeniedException` sem handler no `GlobalExceptionHandler` — no Spring Boot 4 essa exceção não é capturada
+  pelo filtro de segurança e vira 500; adicionar handler explícito retornando 403 **(DP-005)**
+- `JwtGrantedAuthoritiesConverter.setAuthoritiesClaimName("realm_access.roles")` — o ponto na string **não navega** no
+  JSON aninhado no Spring Security 6.x+; usar lambda que acessa `jwt.getClaimAsMap("realm_access")` manualmente **(
+  DP-005)**
+- `getReferenceById` em `DataProviderImpl` quando o mapper acessa campos do objeto relacionado — retorna proxy lazy que
+  explode com `LazyInitializationException` fora da sessão; usar `findById` ou `JOIN FETCH` na query do repositório
+- `findByIdUserIdAndIdTenantId` e `findAllByIdUserId` sem `JOIN FETCH ut.tenant` — o mapper acessa `tenant.name`, que é
+  lazy por padrão; a query precisa de `@Query("SELECT ut FROM UserTenantJpa ut JOIN FETCH ut.tenant WHERE ...")`
 
 ---
 
@@ -148,11 +158,12 @@ Quando uma decisão de padrão for tomada na sessão:
 1. Desenvolvedor envia o zip do projeto atualizado
 2. IA lê todos os arquivos antes de qualquer ação
 3. IA reporta estado: correto, ajustes necessários, violações de DP
-4. **IA apresenta plano de execução detalhado (arquivos, mudanças, ordem) e aguarda confirmação antes de qualquer modificação**
+4. **IA apresenta plano de execução detalhado (arquivos, mudanças, ordem) e aguarda confirmação antes de qualquer
+   modificação**
 5. Trabalho em arquivos individuais ou zip — nunca só no chat
 6. Padrões novos → `docs/ARCHITECTURE.md` (DP) + seção 3 deste arquivo
 7. Ao fechar sprint → atualizar `docs/CHANGELOG.md`
 
 ---
 
-*Última atualização: Sprint 2 — estrutura DP centralizada no ARCHITECTURE.md*
+*Última atualização: Sprint 4 (testes) — correções de runtime documentadas na seção 5*

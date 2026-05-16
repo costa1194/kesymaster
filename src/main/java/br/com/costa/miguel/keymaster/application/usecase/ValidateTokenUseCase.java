@@ -36,7 +36,7 @@ public class ValidateTokenUseCase {
         String keycloakId = jwt.getSubject();
         List<String> realmRoles = extractRealmRoles(jwt);
 
-        TenantDomain tenant = tenantDataProvider.findByName(tenantName)
+        TenantDomain tenant = tenantDataProvider.findByClientId(tenantName)
                 .orElseThrow(() -> new NotFoundException(
                         ErrorMessages.TENANT_NOT_FOUND_BY_NAME, tenantName));
 
