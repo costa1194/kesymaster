@@ -108,14 +108,30 @@
 
 ---
 
-## Sprint 4 — Vínculo Manual User-Tenant *(próxima)*
+## Sprint 4 — Vínculo Manual User-Tenant
 
-**Escopo planejado:**
+**Entregue:**
 
-- `POST /tenants/{tenantId}/users/{userId}/roles` — atribuir roles específicas
-- `GET /users/{id}/tenants` — listar tenants de um usuário com suas roles
-- `DELETE /tenants/{tenantId}/users/{userId}` — remover vínculo
-- Use cases, DataProvider e testes correspondentes
+- `AssignUserTenantRolesUseCase` — valida tenant, usuário e existência do vínculo; adiciona roles sem duplicatas
+- `GetUserTenantsUseCase` — valida usuário e retorna todos os vínculos com tenants e roles
+- `RemoveUserTenantUseCase` — valida tenant, usuário e vínculo antes de remover
+- `UserTenantController` — três endpoints:
+  - `POST /tenants/{tenantId}/users/{userId}/roles` (`ROLE_admin`)
+  - `GET /users/{id}/tenants` (autenticado)
+  - `DELETE /tenants/{tenantId}/users/{userId}` (`ROLE_admin`, retorna `204`)
+- `UserTenantDtoMapper` — `toResponse(domain)` — `abstract class`, `componentModel = SPRING`
+- `UserTenantResponse` — DTO de saída com `userId`, `tenantId`, `tenantName`, `roles`, `grantedAt`
+- `UserTenantRolesRequest` — DTO de entrada com `roles` (`@NotEmpty`)
+- `UserTenantDataProvider` evoluído — `addRoles(userId, tenantId, roles)`, `deleteByUserIdAndTenantId`
+- `UserTenantDataProviderImpl` — `addRoles` deduplica roles em memória antes de persistir; `delete` delega ao repositório
+- `UserTenantJpaRepository` — `deleteByIdUserIdAndIdTenantId`
+- `UserTenantJpaMapper` evoluído — mapeia `id.userId → userId` além de `tenantId` e `tenantName`
+- `UserTenantDomain` evoluído — campo `userId` adicionado
+- `TenantDomain` — `@Builder(toBuilder = true)` para suportar `.toBuilder()` nos testes
+- `ErrorMessages.USER_TENANT_LINK_NOT_FOUND` adicionado
+- Testes: `AssignUserTenantRolesUseCaseTest` (5 cenários), `GetUserTenantsUseCaseTest` (3 cenários),
+  `RemoveUserTenantUseCaseTest` (4 cenários), `UserTenantControllerTest` (11 cenários, cobre 401/403/404/204)
+- `docs/POSTMAN-ENDPOINTS.md` — documentação completa dos endpoints para Postman
 
 ---
 
