@@ -1,8 +1,10 @@
 package br.com.costa.miguel.keymaster.application.usecase;
 
+import br.com.costa.miguel.keymaster.application.dataprovider.KeycloakUserProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.TenantDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserTenantDataProvider;
+import br.com.costa.miguel.keymaster.domain.KeycloakUserDomain;
 import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserTenantDomain;
@@ -39,6 +41,9 @@ class CreateUserUseCaseTest {
     @Mock
     private UserTenantDataProvider userTenantDataProvider;
 
+    @Mock
+    private KeycloakUserProvider keycloakUserProvider;
+
     @InjectMocks
     private CreateUserUseCase createUserUseCase;
 
@@ -58,23 +63,22 @@ class CreateUserUseCaseTest {
     @Test
     @DisplayName("execute — deve criar usuário e vínculo com tenant quando dados válidos")
     void deveCriarUsuarioEVinculoQuandoDadosValidos() {
-        // Arrange
         UserDomain request = buildRequest();
         TenantDomain tenant = TenantDomain.builder().id(TENANT_ID).name("acervo").build();
         UserDomain saved = UserDomain.builder().id(USER_ID).keycloakId(KEYCLOAK_ID).build();
         UserTenantDomain link = UserTenantDomain.builder()
                 .tenantId(TENANT_ID).roles(List.of("user")).build();
+        KeycloakUserDomain kcUser = KeycloakUserDomain.builder().id(KEYCLOAK_ID).build();
 
         when(tenantDataProvider.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
         when(userDataProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        when(keycloakUserProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(kcUser));
         when(userDataProvider.save(request)).thenReturn(saved);
         when(userTenantDataProvider.save(USER_ID, TENANT_ID, List.of("user"))).thenReturn(link);
         when(userTenantDataProvider.findAllByUserId(USER_ID)).thenReturn(List.of(link));
 
-        // Act
         UserDomain result = createUserUseCase.execute(request);
 
-        // Assert
         assertThat(result.getId()).isEqualTo(USER_ID);
         assertThat(result.getTenants()).hasSize(1);
         assertThat(result.getTenants().getFirst().getRoles()).containsExactly("user");
@@ -84,11 +88,9 @@ class CreateUserUseCaseTest {
     @Test
     @DisplayName("execute — deve lançar NotFoundException quando tenant não existe")
     void deveLancarExcecaoQuandoTenantNaoExiste() {
-        // Arrange
         UserDomain request = buildRequest();
         when(tenantDataProvider.findById(TENANT_ID)).thenReturn(Optional.empty());
 
-        // Act & Assert
         assertThatThrownBy(() -> createUserUseCase.execute(request))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining(TENANT_ID.toString());
@@ -99,7 +101,6 @@ class CreateUserUseCaseTest {
     @Test
     @DisplayName("execute — deve lançar AlreadyExistsException quando keycloakId já cadastrado")
     void deveLancarExcecaoQuandoKeycloakIdJaExiste() {
-        // Arrange
         UserDomain request = buildRequest();
         TenantDomain tenant = TenantDomain.builder().id(TENANT_ID).name("acervo").build();
         UserDomain existing = UserDomain.builder().id(USER_ID).keycloakId(KEYCLOAK_ID).build();
@@ -107,7 +108,6 @@ class CreateUserUseCaseTest {
         when(tenantDataProvider.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
         when(userDataProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(existing));
 
-        // Act & Assert
         assertThatThrownBy(() -> createUserUseCase.execute(request))
                 .isInstanceOf(AlreadyExistsException.class)
                 .hasMessageContaining(KEYCLOAK_ID);
@@ -118,22 +118,38 @@ class CreateUserUseCaseTest {
     @Test
     @DisplayName("execute — deve criar vínculo com role padrão [user]")
     void deveCriarVinculoComRolePadrao() {
-        // Arrange
         UserDomain request = buildRequest();
         TenantDomain tenant = TenantDomain.builder().id(TENANT_ID).name("acervo").build();
         UserDomain saved = UserDomain.builder().id(USER_ID).keycloakId(KEYCLOAK_ID).build();
+        KeycloakUserDomain kcUser = KeycloakUserDomain.builder().id(KEYCLOAK_ID).build();
 
         when(tenantDataProvider.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
         when(userDataProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        when(keycloakUserProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(kcUser));
         when(userDataProvider.save(request)).thenReturn(saved);
         when(userTenantDataProvider.save(any(), any(), any())).thenReturn(
                 UserTenantDomain.builder().roles(List.of("user")).build());
         when(userTenantDataProvider.findAllByUserId(any())).thenReturn(List.of());
 
-        // Act
         createUserUseCase.execute(request);
 
-        // Assert — verifica que a role padrão foi usada
         verify(userTenantDataProvider).save(eq(USER_ID), eq(TENANT_ID), eq(List.of("user")));
+    }
+
+    @Test
+    @DisplayName("execute — deve lançar NotFoundException quando keycloakId não existe no Keycloak")
+    void deveLancarExcecaoQuandoKeycloakIdNaoExisteNoKeycloak() {
+        UserDomain request = buildRequest();
+        TenantDomain tenant = TenantDomain.builder().id(TENANT_ID).name("acervo").build();
+
+        when(tenantDataProvider.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
+        when(userDataProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        when(keycloakUserProvider.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> createUserUseCase.execute(request))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining(KEYCLOAK_ID);
+
+        verify(userDataProvider, never()).save(any());
     }
 }

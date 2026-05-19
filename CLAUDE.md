@@ -64,7 +64,7 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 - **[DP-002]** Exceções: usar `NotFoundException` e `AlreadyExistsException` com mensagens de `ErrorMessages`
 - **[DP-003]** Testes: unitário para use case, `@WebMvcTest` para controller, `@DataJpaTest` para repositório
 - **[DP-004]** Controller nunca converte manualmente — sempre delegar ao `DtoMapper`
-- **[DP-005]** Spring Boot 4: `@MockitoBean` (não `@MockBean`), pacote novo do `@WebMvcTest`
+- **[DP-005]** Spring Boot 4: `@MockitoBean` (não `@MockBean`), pacotes novos de `@WebMvcTest` e `@DataJpaTest`
 - **[DP-006]** Logging: `@Slf4j` em todo controller, `log.info` como primeira linha de cada endpoint no formato
   `"MÉTODO para {descrição} - atributo=valor"`
 
@@ -113,6 +113,9 @@ domain/                       → DTOs puros (Domain, Request, Response, Filter)
 
 - `@MockBean` nos testes — removido no Spring Boot 4, usar `@MockitoBean` **(DP-005)**
 - Import `o.s.b.test.autoconfigure.web.servlet.WebMvcTest` — pacote do SB3 **(DP-005)**
+- Import `o.s.b.test.autoconfigure.orm.jpa.DataJpaTest` — pacote do SB3 **(DP-005)**
+- Import `o.s.b.test.autoconfigure.orm.jpa.TestEntityManager` — pacote do SB3 **(DP-005)**
+- Import `o.s.b.test.autoconfigure.jdbc.AutoConfigureTestDatabase` — pacote do SB3 **(DP-005)**
 - Esquecer `@MockitoBean` no mapper do controller — é injetado, precisa ser mockado **(DP-003)**
 - Builder manual no controller para montar Response **(DP-004)**
 - `toEntity` no JpaMapper — método correto é `toJpa` **(DP-001)**
@@ -166,4 +169,4 @@ Quando uma decisão de padrão for tomada na sessão:
 
 ---
 
-*Última atualização: Sprint 4 (testes) — correções de runtime documentadas na seção 5*
+*Última atualização: Transversal — pacotes @DataJpaTest do Spring Boot 4 documentados na seção 5*

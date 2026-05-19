@@ -214,9 +214,12 @@ HTTP 201  {body: UserResponse}
 | `mapstruct` + `mapstruct-processor`                         | Geração de mappers em compile time                  |
 | `lombok`                                                    | Redução de boilerplate                              |
 | `spring-boot-starter-test`                                  | JUnit + Mockito + MockMvc                           |
-| `spring-boot-starter-webmvc-test`                           | `@WebMvcTest` no Spring Boot 4 (ver DP-003, DP-005) |
-| `spring-security-test`                                      | `jwt()` mock para testes de controller              |
-| `h2` (test)                                                 | Banco em memória para `@DataJpaTest`                |
+| `spring-boot-starter-webmvc-test`                           | `@WebMvcTest` no Spring Boot 4 (ver DP-003, DP-005)            |
+| `spring-boot-starter-data-jpa-test`                         | `@DataJpaTest`, `TestEntityManager`, `@AutoConfigureTestDatabase` no SB4 (ver DP-005) |
+| `spring-security-test`                                      | `jwt()` mock para testes de controller                         |
+| `h2` (test)                                                 | Banco em memória para `@DataJpaTest`                           |
+| `spring-boot-testcontainers`                                | Suporte a `@Testcontainers` no Spring Boot 4                   |
+| `testcontainers:postgresql` + `testcontainers:junit-jupiter`| Container PostgreSQL real para `@SpringBootTest`               |
 
 ---
 
@@ -360,11 +363,15 @@ ok(tokenDtoMapper.toResponse(domain));
 
 ### [DP-005] Spring Boot 4 — mudanças de API
 
-| Mudança              | Spring Boot 3                          | Spring Boot 4                     |
-|----------------------|----------------------------------------|-----------------------------------|
-| Mock em testes       | `@MockBean`                            | `@MockitoBean`                    |
-| Pacote `@WebMvcTest` | `o.s.b.test.autoconfigure.web.servlet` | `o.s.b.webmvc.test.autoconfigure` |
-| Starter teste MVC    | não separado                           | `spring-boot-starter-webmvc-test` |
+| Mudança                       | Spring Boot 3                               | Spring Boot 4                              |
+|-------------------------------|---------------------------------------------|--------------------------------------------|
+| Mock em testes                | `@MockBean`                                 | `@MockitoBean`                             |
+| Pacote `@WebMvcTest`          | `o.s.b.test.autoconfigure.web.servlet`      | `o.s.b.webmvc.test.autoconfigure`          |
+| Starter teste MVC             | não separado                                | `spring-boot-starter-webmvc-test`          |
+| Pacote `@DataJpaTest`         | `o.s.b.test.autoconfigure.orm.jpa`          | `o.s.b.data.jpa.test.autoconfigure`        |
+| Pacote `TestEntityManager`    | `o.s.b.test.autoconfigure.orm.jpa`          | `o.s.b.jpa.test.autoconfigure`             |
+| Pacote `@AutoConfigureTestDatabase` | `o.s.b.test.autoconfigure.jdbc`       | `o.s.b.jdbc.test.autoconfigure`            |
+| Starter teste JPA             | não separado                                | `spring-boot-starter-data-jpa-test`        |
 
 ---
 
@@ -398,4 +405,4 @@ log.info("POST para validar token - tenantName={}", tenantName);
 
 ---
 
-*Última atualização: Sprint 4 — vínculos manuais user-tenant*
+*Última atualização: Transversal — DP-005 atualizado com pacotes @DataJpaTest do Spring Boot 4*

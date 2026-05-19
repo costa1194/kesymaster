@@ -158,10 +158,50 @@
 
 ---
 
+## Sprint 5 — KeycloakClient Real
+
+**Entregue:**
+
+- `KeycloakUserDomain` — DTO em `domain/` com campos da Admin API: `id`, `username`, `email`, `enabled`, `firstName`,
+  `lastName`; `@JsonIgnoreProperties(ignoreUnknown=true)` para deserialização segura
+- `KeycloakUserProvider` — interface em `application/dataprovider/` com `findByKeycloakId` e `existsByKeycloakId`
+- `KeycloakClient` — implementação em `infrastructure/keycloak/`; chama
+  `GET /admin/realms/{realm}/users/{id}` via `keycloakAdminWebClient`; 404 → `Optional.empty()`,
+  5xx → `KeycloakUnavailableException`, outros 4xx → `RuntimeException`
+- `KeycloakUnavailableException` — nova exceção para Keycloak indisponível → 502
+- `UserDisabledException` — nova exceção para usuário desativado no Keycloak → 403
+- `ErrorMessages` — 3 novas mensagens: `KEYCLOAK_USER_NOT_FOUND`, `KEYCLOAK_USER_DISABLED`, `KEYCLOAK_UNAVAILABLE`
+- `GlobalExceptionHandler` — 2 novos handlers: `UserDisabledException` → 403, `KeycloakUnavailableException` → 502
+- `ValidateTokenUseCase` evoluído — no path de auto-registro: valida existência e `enabled=true` no Keycloak antes de
+  persistir; chamada ao Keycloak **não ocorre** quando usuário já existe no banco
+- `CreateUserUseCase` evoluído — valida `existsByKeycloakId` no Keycloak antes de persistir; lança `NotFoundException`
+  se o `keycloakId` não existe
+- Testes: `KeycloakClientTest` (3 cenários: encontrado, 404, 5xx — usa `ExchangeFunction` mockado sem dependências
+  novas), `ValidateTokenUseCaseTest` evoluído (+3 cenários: keycloakId inválido, desativado, sem chamada ao Keycloak
+  quando usuário existe no banco), `CreateUserUseCaseTest` evoluído (+1 cenário: keycloakId inexistente no Keycloak)
+
+---
+
+## Transversal — Limpeza e Cobertura de Testes
+
+**Entregue:**
+
+- `TestController` e `TestControllerTest` removidos — endpoints de diagnóstico da Sprint 0 cumpriam seu papel; nenhuma
+  mudança na `SecurityConfig` necessária (path `/api/test/**` não tinha regra específica)
+- `@DataJpaTest` nos três repositórios — H2 em `MODE=PostgreSQL` com `INIT=CREATE SCHEMA IF NOT EXISTS keymaster` e
+  `@AutoConfigureTestDatabase(replace = NONE)`:
+  - `UserJpaRepositoryTest` — `findByKeycloakId` (encontrado, não encontrado)
+  - `TenantJpaRepositoryTest` — `findByName`, `findByClientId`, `findAllByActiveTrue`
+  - `UserTenantJpaRepositoryTest` — `findByIdUserIdAndIdTenantId` verifica JOIN FETCH, `findAllByIdUserId`,
+    `deleteByIdUserIdAndIdTenantId`
+- `KeymasterApplicationTests` evoluído com Testcontainers PostgreSQL (`postgres:16`) + `@ActiveProfiles("test")`
+- `src/test/resources/application-test.properties` — valores mock para Keycloak; usa `jwk-set-uri` em vez de
+  `issuer-uri` para evitar OIDC discovery na inicialização do contexto de teste
+- `pom.xml` — 3 dependências Testcontainers adicionadas (gerenciadas pelo BOM do Spring Boot 4):
+  `spring-boot-testcontainers`, `testcontainers:postgresql`, `testcontainers:junit-jupiter`
+
+---
+
 ## Backlog
 
-- **Sprint 5 — KeycloakClient real:** validar `keycloakId` no Keycloak antes do auto-registro, criar usuário no Keycloak
-  via `POST /users`
 - **Sprint 6 — Controle de uso:** tabela `access_logs`, `ValidateUsageQuotaUseCase`, integração com `/auth/validate`
-- **Transversal:** remover `TestController`, `@DataJpaTest` nos repositories, Testcontainers para
-  `KeymasterApplicationTests`

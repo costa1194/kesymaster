@@ -20,6 +20,11 @@ public final class ErrorMessages {
     public static final String TENANT_ALREADY_EXISTS_NAME = "Tenant já cadastrado com nome: %s";
     public static final String TENANT_ALREADY_EXISTS_CLIENT_ID = "Tenant já cadastrado com clientId: %s";
 
-    // ── UserTenant ───────────────────────────────────────────────────────
+    // ── UserTenant ────────────────────────────────────────────────────────
     public static final String USER_TENANT_LINK_NOT_FOUND = "Vínculo não encontrado para usuário %s no tenant %s";
+
+    // ── Keycloak ──────────────────────────────────────────────────────────
+    public static final String KEYCLOAK_USER_NOT_FOUND = "Usuário não encontrado no Keycloak: %s";
+    public static final String KEYCLOAK_USER_DISABLED  = "Usuário desativado no Keycloak: %s";
+    public static final String KEYCLOAK_UNAVAILABLE    = "Keycloak Admin API indisponível";
 }

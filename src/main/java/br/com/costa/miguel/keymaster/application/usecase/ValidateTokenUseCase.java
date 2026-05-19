@@ -1,14 +1,17 @@
 package br.com.costa.miguel.keymaster.application.usecase;
 
+import br.com.costa.miguel.keymaster.application.dataprovider.KeycloakUserProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.TenantDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserTenantDataProvider;
+import br.com.costa.miguel.keymaster.domain.KeycloakUserDomain;
 import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.domain.TokenValidationDomain;
 import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.domain.UserTenantDomain;
 import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
 import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.UserDisabledException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -29,6 +32,7 @@ public class ValidateTokenUseCase {
     private final UserDataProvider userDataProvider;
     private final TenantDataProvider tenantDataProvider;
     private final UserTenantDataProvider userTenantDataProvider;
+    private final KeycloakUserProvider keycloakUserProvider;
 
     public TokenValidationDomain execute(String rawToken, String tenantName) {
         Jwt jwt = jwtDecoder.decode(rawToken);
@@ -41,7 +45,7 @@ public class ValidateTokenUseCase {
                         ErrorMessages.TENANT_NOT_FOUND_BY_NAME, tenantName));
 
         UserDomain user = userDataProvider.findByKeycloakId(keycloakId)
-                .orElseGet(() -> createUserFromJwt(jwt));
+                .orElseGet(() -> registerFromKeycloak(jwt));
 
         Optional<UserTenantDomain> existingLink =
                 userTenantDataProvider.findByUserIdAndTenantId(user.getId(), tenant.getId());
@@ -63,9 +67,19 @@ public class ValidateTokenUseCase {
                 .build();
     }
 
-    private UserDomain createUserFromJwt(Jwt jwt) {
+    private UserDomain registerFromKeycloak(Jwt jwt) {
+        String keycloakId = jwt.getSubject();
+
+        KeycloakUserDomain kcUser = keycloakUserProvider.findByKeycloakId(keycloakId)
+                .orElseThrow(() -> new NotFoundException(
+                        ErrorMessages.KEYCLOAK_USER_NOT_FOUND, keycloakId));
+
+        if (!Boolean.TRUE.equals(kcUser.getEnabled())) {
+            throw new UserDisabledException(ErrorMessages.KEYCLOAK_USER_DISABLED, keycloakId);
+        }
+
         return userDataProvider.save(UserDomain.builder()
-                .keycloakId(jwt.getSubject())
+                .keycloakId(keycloakId)
                 .username(jwt.getClaimAsString("preferred_username"))
                 .email(jwt.getClaimAsString("email"))
                 .active(true)

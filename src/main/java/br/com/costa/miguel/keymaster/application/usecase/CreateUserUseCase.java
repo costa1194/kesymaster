@@ -1,5 +1,6 @@
 package br.com.costa.miguel.keymaster.application.usecase;
 
+import br.com.costa.miguel.keymaster.application.dataprovider.KeycloakUserProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.TenantDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserDataProvider;
 import br.com.costa.miguel.keymaster.application.dataprovider.UserTenantDataProvider;
@@ -22,6 +23,7 @@ public class CreateUserUseCase {
     private final UserDataProvider userDataProvider;
     private final TenantDataProvider tenantDataProvider;
     private final UserTenantDataProvider userTenantDataProvider;
+    private final KeycloakUserProvider keycloakUserProvider;
 
     public UserDomain execute(UserDomain domain) {
         TenantDomain tenant = tenantDataProvider.findById(domain.getTenantId())
@@ -33,6 +35,11 @@ public class CreateUserUseCase {
                     throw new AlreadyExistsException(
                             ErrorMessages.USER_ALREADY_EXISTS, domain.getKeycloakId());
                 });
+
+        if (!keycloakUserProvider.existsByKeycloakId(domain.getKeycloakId())) {
+            throw new NotFoundException(
+                    ErrorMessages.KEYCLOAK_USER_NOT_FOUND, domain.getKeycloakId());
+        }
 
         UserDomain saved = userDataProvider.save(domain);
         userTenantDataProvider.save(saved.getId(), tenant.getId(), DEFAULT_ROLES);

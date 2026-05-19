@@ -1,7 +1,9 @@
 package br.com.costa.miguel.keymaster.infrastructure.config;
 
 import br.com.costa.miguel.keymaster.infrastructure.exception.AlreadyExistsException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.KeycloakUnavailableException;
 import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
+import br.com.costa.miguel.keymaster.infrastructure.exception.UserDisabledException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -77,5 +79,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(errorBody(HttpStatus.FORBIDDEN, "Acesso negado"));
+    }
+
+    @ExceptionHandler(UserDisabledException.class)
+    public ResponseEntity<Map<String, Object>> handleUserDisabled(UserDisabledException ex) {
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(errorBody(HttpStatus.FORBIDDEN, ex.getMessage()));
+    }
+
+    @ExceptionHandler(KeycloakUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleKeycloakUnavailable(KeycloakUnavailableException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(errorBody(HttpStatus.BAD_GATEWAY, ex.getMessage()));
     }
 }
