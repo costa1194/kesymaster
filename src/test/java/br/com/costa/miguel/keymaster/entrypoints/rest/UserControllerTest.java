@@ -47,14 +47,7 @@ class UserControllerTest {
     private static final UUID TENANT_ID = UUID.randomUUID();
 
     private UserResponse buildResponse() {
-        return UserResponse.builder()
-                .id(USER_ID)
-                .username("miguel")
-                .email("miguel@teste.com")
-                .keycloakId("kc-uuid-123")
-                .active(true)
-                .tenants(List.of())
-                .build();
+        return new UserResponse(USER_ID, "miguel", "miguel@teste.com", "kc-uuid-123", true, List.of());
     }
 
     @Test
@@ -144,8 +137,7 @@ class UserControllerTest {
     @DisplayName("PATCH /users/{id}/status — deve retornar 200 ao atualizar status")
     void deveAtualizarStatusDoUsuario() throws Exception {
         UserDomain domain = UserDomain.builder().id(USER_ID).active(false).build();
-        UserResponse response = buildResponse();
-        response.setActive(false);
+        UserResponse response = new UserResponse(USER_ID, "miguel", "miguel@teste.com", "kc-uuid-123", false, List.of());
 
         when(updateUserStatusUseCase.execute(USER_ID, false)).thenReturn(domain);
         when(userDtoMapper.toResponse(domain)).thenReturn(response);

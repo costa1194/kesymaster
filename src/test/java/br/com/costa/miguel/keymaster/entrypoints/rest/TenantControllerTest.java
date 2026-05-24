@@ -54,12 +54,7 @@ class TenantControllerTest {
     private static final UUID TENANT_ID = UUID.randomUUID();
 
     private TenantResponse buildResponse() {
-        return TenantResponse.builder()
-                .id(TENANT_ID)
-                .name("acervo")
-                .clientId("acervo-client")
-                .active(true)
-                .build();
+        return new TenantResponse(TENANT_ID, "acervo", "acervo-client", true);
     }
 
     // ── POST /tenants ────────────────────────────────────────────────────
@@ -200,8 +195,7 @@ class TenantControllerTest {
     @DisplayName("PATCH /tenants/{id}/status — deve retornar 200 ao desativar tenant")
     void deveAtualizarStatusDoTenant() throws Exception {
         TenantDomain domain = TenantDomain.builder().id(TENANT_ID).active(false).build();
-        TenantResponse response = buildResponse();
-        response.setActive(false);
+        TenantResponse response = new TenantResponse(TENANT_ID, "acervo", "acervo-client", false);
 
         when(updateTenantStatusUseCase.execute(TENANT_ID, false)).thenReturn(domain);
         when(tenantDtoMapper.toResponse(domain)).thenReturn(response);

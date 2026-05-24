@@ -4,6 +4,8 @@ import br.com.costa.miguel.keymaster.application.dataprovider.TenantDataProvider
 import br.com.costa.miguel.keymaster.domain.TenantDomain;
 import br.com.costa.miguel.keymaster.infrastructure.mapper.TenantJpaMapper;
 import br.com.costa.miguel.keymaster.infrastructure.repository.TenantJpaRepository;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -55,7 +57,8 @@ public class TenantDataProviderImpl implements TenantDataProvider {
 
     @Override
     public TenantDomain updateStatus(UUID id, Boolean active) {
-        var jpa = tenantJpaRepository.findById(id).orElseThrow();
+        var jpa = tenantJpaRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(ErrorMessages.TENANT_NOT_FOUND_BY_ID, id));
         jpa.setActive(active);
         jpa.setUpdatedAt(LocalDateTime.now());
         return tenantJpaMapper.toDomain(tenantJpaRepository.save(jpa));

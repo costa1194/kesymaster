@@ -1,3 +1,4 @@
+<!-- generated-by: gsd-doc-writer -->
 # Keymaster
 
 Middleware de autenticação e controle de acesso multi-tenant. Senta entre os projetos do desenvolvedor e o Keycloak, gerenciando validação de token, registro de usuários, vínculos tenant-usuário e atribuição de roles.
@@ -11,7 +12,7 @@ Middleware de autenticação e controle de acesso multi-tenant. Senta entre os p
 | Java | 25 |
 | Spring Boot | 4.0.5 |
 | PostgreSQL | via Docker |
-| Keycloak | 26 (Docker) |
+| Keycloak | 24.0.3 (Docker) |
 | MapStruct | 1.6.3 |
 | Lombok | — |
 | Flyway | — |
@@ -34,24 +35,24 @@ Middleware de autenticação e controle de acesso multi-tenant. Senta entre os p
 
 ```bash
 cd docker-costa
-docker compose -f docker-compose.seed.yml up -d
+docker compose -f app.yml up -d
 ```
 
 Isso sobe:
-- **PostgreSQL** com os schemas `keymaster` e `keycloak`
-- **Keycloak 26** com o realm `Miguel-Costa` importado automaticamente
+- **PostgreSQL** na porta `55432` com os schemas `keymaster` e `keycloak`
+- **Keycloak 24.0.3** na porta `58080` com o realm `Miguel-Costa` importado automaticamente
 
 ### 2. Configuração de ambiente
 
 Crie o arquivo `src/main/resources/application-local.properties` com as variáveis de ambiente:
 
 ```properties
-DB_PORT=5432
+DB_PORT=55432
 DB_NAME=costa
 DB_USER=costa
 DB_PASSWORD=<sua_senha>
 
-KC_PORT=8080
+KC_PORT=58080
 KC_NAME_REALM=Miguel-Costa
 KC_CLIENT_ID=<client_id_do_keymaster>
 KC_CLIENT_SECRET=<client_secret_do_keymaster>
@@ -65,7 +66,7 @@ KC_CLIENT_SECRET=<client_secret_do_keymaster>
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-A aplicação sobe em `http://localhost:8081` (verifique a porta configurada).
+A aplicação sobe em `http://localhost:8090` (porta configurada no Dockerfile).
 
 ---
 
@@ -102,16 +103,6 @@ A aplicação sobe em `http://localhost:8081` (verifique a porta configurada).
 | `GET` | `/users/{id}/tenants` | Bearer Token | Lista todos os tenants de um usuário |
 | `DELETE` | `/tenants/{tenantId}/users/{userId}` | Bearer Token + `ROLE_admin` | Remove vínculo user-tenant |
 
-### Diagnóstico
-
-| Método | Path | Auth | Descrição |
-|---|---|---|---|
-| `GET` | `/api/test` | Bearer Token | Confirma autenticação |
-| `GET` | `/api/test/claims` | Bearer Token | Inspeciona claims do JWT |
-| `GET` | `/api/test/roles` | Bearer Token | Lista roles extraídas pelo Spring |
-
-> **Nota:** o `TestController` é temporário e será removido após validação completa do fluxo de autenticação.
-
 ---
 
 ## Arquitetura
@@ -146,6 +137,8 @@ br.com.costa.miguel.keymaster
 └── domain/                  → DTOs puros (Domain, Request, Response, Filter)
 ```
 
+**Domain objects:** classes de domínio (`*Domain`) usam Lombok com `@Builder`; todos os objetos de entrada e saída (`*Request`, `*Response`) são Java Records.
+
 Para os padrões completos, decisões de design e convenções de nomenclatura, consulte [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
@@ -178,7 +171,7 @@ Para os padrões completos, decisões de design e convenções de nomenclatura, 
 | Controllers | `@WebMvcTest` | MockMvc + `@MockitoBean` |
 | Repositories | `@DataJpaTest` | H2 em memória |
 
-> **Atenção:** `KeymasterApplicationTests` requer o banco no ar ou configuração de Testcontainers — ainda não implementado.
+> `KeymasterApplicationTests` usa Testcontainers (PostgreSQL `postgres:16`) — requer Docker no ar.
 
 ---
 
@@ -209,6 +202,12 @@ Para os padrões completos, decisões de design e convenções de nomenclatura, 
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Fonte da verdade: camadas, padrões DP-001 a DP-006, fluxos, convenções |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Histórico de sprints e entregas |
+| [`docs/API.md`](docs/API.md) | Referência completa de endpoints, autenticação e formatos de request/response |
+| [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) | Pré-requisitos e primeiros passos para novos desenvolvedores |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Fluxo de desenvolvimento local, scripts e convenções de código |
+| [`docs/TESTING.md`](docs/TESTING.md) | Estratégia de testes, cobertura e como rodar cada camada |
+| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | Variáveis de ambiente e configurações por perfil |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Empacotamento Docker e processo de deploy |
 | [`CLAUDE.md`](CLAUDE.md) | Instruções operacionais para IAs trabalhando no projeto |
 
 ---
@@ -222,5 +221,5 @@ Para os padrões completos, decisões de design e convenções de nomenclatura, 
 | Sprint 2 | ✅ Entregue | Gestão de usuários multi-tenant |
 | Sprint 3 | ✅ Entregue | CRUD de tenants |
 | Sprint 4 | ✅ Entregue | Vínculos manuais user-tenant (assign/list/remove) |
-| Sprint 5 | 🔜 Backlog | KeycloakClient real: validar e criar usuários via Admin API |
+| Sprint 5 | ✅ Entregue | KeycloakClient real: validar e criar usuários via Admin API |
 | Sprint 6 | 🔜 Backlog | Controle de uso: `access_logs`, quota, integração com `/auth/validate` |

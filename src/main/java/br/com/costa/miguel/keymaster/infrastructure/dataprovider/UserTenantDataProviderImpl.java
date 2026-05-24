@@ -64,7 +64,8 @@ public class UserTenantDataProviderImpl implements UserTenantDataProvider {
                 .findByIdUserIdAndIdTenantId(userId, tenantId)
                 .orElseThrow();
 
-        List<String> merged = new java.util.ArrayList<>(jpa.getRoles());
+        List<String> current = jpa.getRoles() != null ? jpa.getRoles() : List.of();
+        List<String> merged = new java.util.ArrayList<>(current);
         roles.forEach(r -> {
             if (!merged.contains(r)) merged.add(r);
         });

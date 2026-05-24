@@ -78,7 +78,7 @@ public class ValidateTokenUseCase {
             throw new UserDisabledException(ErrorMessages.KEYCLOAK_USER_DISABLED, keycloakId);
         }
 
-        return userDataProvider.save(UserDomain.builder()
+        return userDataProvider.saveOrFind(UserDomain.builder()
                 .keycloakId(keycloakId)
                 .username(jwt.getClaimAsString("preferred_username"))
                 .email(jwt.getClaimAsString("email"))

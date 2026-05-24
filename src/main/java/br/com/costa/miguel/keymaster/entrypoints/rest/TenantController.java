@@ -41,7 +41,7 @@ public class TenantController {
     @PostMapping
     @PreAuthorize("hasRole('admin')")
     public ResponseEntity<TenantResponse> create(@RequestBody @Valid TenantRequest request) {
-        log.info("POST para criar tenant - name={}, clientId={}", request.getName(), request.getClientId());
+        log.info("POST para criar tenant - name={}, clientId={}", request.name(), request.clientId());
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(tenantDtoMapper.toResponse(
@@ -72,9 +72,9 @@ public class TenantController {
     public ResponseEntity<TenantResponse> updateStatus(
             @PathVariable UUID id,
             @RequestBody @Valid TenantStatusRequest request) {
-        log.info("PATCH para atualizar status do tenant - id={}, active={}", id, request.getActive());
+        log.info("PATCH para atualizar status do tenant - id={}, active={}", id, request.active());
         return ResponseEntity.ok(
                 tenantDtoMapper.toResponse(
-                        updateTenantStatusUseCase.execute(id, request.getActive())));
+                        updateTenantStatusUseCase.execute(id, request.active())));
     }
 }

@@ -25,7 +25,9 @@ public class TokenController {
             @RequestHeader("Authorization") String authorizationHeader,
             @RequestHeader("X-Tenant-ID") String tenantName) {
 
-        String rawToken = authorizationHeader.replace("Bearer ", "").trim();
+        String rawToken = authorizationHeader.startsWith("Bearer ")
+                ? authorizationHeader.substring(7).trim()
+                : authorizationHeader.trim();
         log.info("POST para validar token - tenantName={}", tenantName);
         return ResponseEntity.ok(
                 tokenDtoMapper.toResponse(

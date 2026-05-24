@@ -54,13 +54,7 @@ class UserTenantControllerTest {
     private static final UUID USER_ID = UUID.randomUUID();
 
     private UserTenantResponse buildResponse(List<String> roles) {
-        return UserTenantResponse.builder()
-                .userId(USER_ID)
-                .tenantId(TENANT_ID)
-                .tenantName("acervo")
-                .roles(roles)
-                .grantedAt(LocalDateTime.now())
-                .build();
+        return new UserTenantResponse(USER_ID, TENANT_ID, "acervo", roles, LocalDateTime.now());
     }
 
     // ── POST /tenants/{tenantId}/users/{userId}/roles ─────────────────────
@@ -155,8 +149,7 @@ class UserTenantControllerTest {
         UserTenantDomain domain2 = UserTenantDomain.builder()
                 .tenantId(UUID.randomUUID()).tenantName("constructor").roles(List.of("user")).build();
         UserTenantResponse response1 = buildResponse(List.of("user", "editor"));
-        UserTenantResponse response2 = UserTenantResponse.builder()
-                .tenantName("constructor").roles(List.of("user")).build();
+        UserTenantResponse response2 = new UserTenantResponse(null, null, "constructor", List.of("user"), null);
 
         when(getUserTenantsUseCase.execute(USER_ID)).thenReturn(List.of(domain1, domain2));
         when(userTenantDtoMapper.toResponse(domain1)).thenReturn(response1);

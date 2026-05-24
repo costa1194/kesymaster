@@ -35,7 +35,7 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<UserResponse> create(@RequestBody @Valid UserRequest request) {
-        log.info("POST para criar usuário - username={}, email={}", request.getUsername(), request.getEmail());
+        log.info("POST para criar usuário - username={}, email={}", request.username(), request.email());
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(userDtoMapper.toResponse(
@@ -55,9 +55,9 @@ public class UserController {
     public ResponseEntity<UserResponse> updateStatus(
             @PathVariable UUID id,
             @RequestBody @Valid UserStatusRequest request) {
-        log.info("PATCH para atualizar status do usuário - id={}, active={}", id, request.getActive());
+        log.info("PATCH para atualizar status do usuário - id={}, active={}", id, request.active());
         return ResponseEntity.ok(
                 userDtoMapper.toResponse(
-                        updateUserStatusUseCase.execute(id, request.getActive())));
+                        updateUserStatusUseCase.execute(id, request.active())));
     }
 }

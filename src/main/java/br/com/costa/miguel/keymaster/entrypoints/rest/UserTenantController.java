@@ -38,10 +38,10 @@ public class UserTenantController {
             @PathVariable UUID tenantId,
             @PathVariable UUID userId,
             @RequestBody @Valid UserTenantRolesRequest request) {
-        log.info("POST para atribuir roles ao usuário no tenant - tenantId={}, userId={}, roles={}", tenantId, userId, request.getRoles());
+        log.info("POST para atribuir roles ao usuário no tenant - tenantId={}, userId={}, roles={}", tenantId, userId, request.roles());
         return ResponseEntity.ok(
                 userTenantDtoMapper.toResponse(
-                        assignUserTenantRolesUseCase.execute(userId, tenantId, request.getRoles())));
+                        assignUserTenantRolesUseCase.execute(userId, tenantId, request.roles())));
     }
 
     @GetMapping("/users/{id}/tenants")

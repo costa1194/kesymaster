@@ -20,6 +20,12 @@ public interface UserDataProvider {
     /** Busca pelo keycloakId — usado no auto-registro e validação de token. */
     Optional<UserDomain> findByKeycloakId(String keycloakId);
 
+    /**
+     * Auto-registro idempotente: insere o usuário se não existir, retorna o registro
+     * existente em caso de conflito. Seguro para requisições concorrentes com o mesmo keycloakId.
+     */
+    UserDomain saveOrFind(UserDomain domain);
+
     /** Atualiza o campo active do usuário. */
     UserDomain updateStatus(UUID id, Boolean active);
 }

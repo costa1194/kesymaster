@@ -75,7 +75,8 @@ br.com.costa.miguel.keymaster
 │   ├── usecase/
 │   │   └── CreateUserUseCase.java
 │   └── dataprovider/
-│       └── UserDataProvider.java         (interface)
+│       ├── UserDataProvider.java         (interface)
+│       └── KeycloakUserProvider.java     (interface — ver DP-008)
 ├── infrastructure/
 │   ├── dataprovider/
 │   │   └── UserDataProviderImpl.java
@@ -90,21 +91,33 @@ br.com.costa.miguel.keymaster
 │   │   └── constants/
 │   │       └── ConstantsDB.java
 │   ├── exception/
-│   │   ├── NotFoundException.java        (ver DP-002)
-│   │   ├── AlreadyExistsException.java   (ver DP-002)
-│   │   └── ErrorMessages.java            (ver DP-002)
+│   │   ├── NotFoundException.java              (ver DP-002)
+│   │   ├── AlreadyExistsException.java         (ver DP-002)
+│   │   ├── UserDisabledException.java          (ver DP-002)
+│   │   ├── KeycloakUnavailableException.java   (ver DP-002, DP-008)
+│   │   └── ErrorMessages.java                  (ver DP-002)
 │   ├── keycloak/
-│   │   └── KeycloakClient.java
+│   │   └── KeycloakClient.java                 (ver DP-008)
 │   └── config/
 │       ├── SecurityConfig.java
 │       ├── KeycloakClientConfig.java
 │       ├── KeycloakProperties.java
 │       └── GlobalExceptionHandler.java
 └── domain/
-    ├── UserDomain.java
-    ├── UserRequest.java
-    ├── UserResponse.java
-    └── UserFilter.java
+    ├── UserDomain.java             (@Builder — ver DP-007)
+    ├── UserRequest.java            (record — ver DP-007)
+    ├── UserResponse.java           (record — ver DP-007)
+    ├── UserStatusRequest.java      (record — ver DP-007)
+    ├── UserTenantDomain.java       (@Builder — ver DP-007)
+    ├── UserTenantResponse.java     (record — ver DP-007)
+    ├── UserTenantRolesRequest.java (record — ver DP-007)
+    ├── TenantDomain.java           (@Builder — ver DP-007)
+    ├── TenantRequest.java          (record — ver DP-007)
+    ├── TenantResponse.java         (record — ver DP-007)
+    ├── TenantStatusRequest.java    (record — ver DP-007)
+    ├── TokenValidationDomain.java  (@Builder — ver DP-007)
+    ├── TokenResponse.java          (record — ver DP-007)
+    └── KeycloakUserDomain.java     (@Builder + @JsonIgnoreProperties — ver DP-007, DP-008)
 ```
 
 ---
@@ -316,6 +329,9 @@ public static final String RECURSO_NOT_FOUND = "Recurso não encontrado: %s";
 | `JwtException`                    | 401    |
 | `NotFoundException`               | 404    |
 | `AlreadyExistsException`          | 409    |
+| `UserDisabledException`           | 403    |
+| `KeycloakUnavailableException`    | 502    |
+| `AuthorizationDeniedException`    | 403    |
 | `MethodArgumentNotValidException` | 400    |
 | `MissingRequestHeaderException`   | 400    |
 | `Exception` (fallback)            | 500    |
@@ -405,4 +421,133 @@ log.info("POST para validar token - tenantName={}", tenantName);
 
 ---
 
-*Última atualização: Transversal — DP-005 atualizado com pacotes @DataJpaTest do Spring Boot 4*
+### [DP-007] Domain DTOs — Records para Request/Response, @Builder para Domain
+
+**Decisão:** tipos de entrada e saída HTTP (`*Request`, `*Response`) são Java Records. Tipos
+internos processados pelos use cases (`*Domain`) são classes Lombok com `@Builder`.
+
+**Motivação:**
+
+- Records são imutáveis por definição — adequados para dados que entram ou saem da API e não
+  devem ser alterados após criados. Eliminam getters/setters/construtores desnecessários.
+- Domain objects precisam ser construídos incrementalmente nos use cases (ex.: definir `id` após
+  persistência, adicionar `tenants` em etapa separada). `@Builder` e `@Data` habilitam essa
+  mutabilidade controlada.
+- `KeycloakUserDomain` é exceção: usa `@Builder` pois é desserializado do Keycloak Admin API
+  e anotado com `@JsonIgnoreProperties(ignoreUnknown = true)`.
+
+**Exemplos reais:**
+
+```java
+// Record — entrada HTTP (imutável, sem Lombok)
+public record UserRequest(
+        @NotBlank String keycloakId,
+        @NotBlank String username,
+        @Email @NotBlank String email,
+        @NotNull UUID tenantId
+) {}
+
+// Record — saída HTTP (imutável, sem Lombok)
+public record UserResponse(
+        UUID id,
+        String username,
+        String email,
+        String keycloakId,
+        Boolean active,
+        List<UserTenantDomain> tenants
+) {}
+
+// Class com @Builder — processamento interno nos use cases (mutável)
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class UserDomain {
+    private UUID id;
+    private String username;
+    private String email;
+    private String keycloakId;
+    private Boolean active;
+    private List<UserTenantDomain> tenants;
+    private UUID tenantId; // campo de transporte — não persistido
+}
+```
+
+**Regras:**
+
+- `*Request` e `*Response` → sempre `record`, sem Lombok
+- `*Domain` → sempre `class` com `@Data @Builder @AllArgsConstructor @NoArgsConstructor`
+- Anotações de validação Bean Validation (`@NotBlank`, `@Email`, `@NotNull`) vão no record de Request
+- Records de Request PATCH (ex.: `UserStatusRequest`, `TenantStatusRequest`) seguem a mesma regra
+- Nunca usar `record` para Domain objects — o `@Builder` pattern gerado pelo Lombok não é compatível
+
+---
+
+### [DP-008] KeycloakClient — integração com Admin API
+
+**Decisão:** a integração com o Keycloak Admin API segue o mesmo padrão de inversão de dependência
+dos demais DataProviders: interface em `application/dataprovider/`, implementação em
+`infrastructure/keycloak/`.
+
+**Componentes:**
+
+| Componente              | Localização                                    | Responsabilidade                                       |
+|-------------------------|------------------------------------------------|--------------------------------------------------------|
+| `KeycloakUserProvider`  | `application/dataprovider/KeycloakUserProvider.java` | Interface — contrato que o use case conhece      |
+| `KeycloakClient`        | `infrastructure/keycloak/KeycloakClient.java`  | Implementação — faz chamadas HTTP ao Admin API         |
+| `KeycloakProperties`    | `infrastructure/config/KeycloakProperties.java`| Configuração: realm, client-id, client-secret          |
+| `KeycloakClientConfig`  | `infrastructure/config/KeycloakClientConfig.java` | Configura `WebClient` com `client_credentials`      |
+
+**Fluxo de autenticação:**
+
+O `WebClient` configurado em `KeycloakClientConfig` usa o grant type `client_credentials`
+(via `spring-boot-starter-security-oauth2-client`) para obter e renovar automaticamente
+o token de acesso ao Keycloak Admin API. O use case não precisa gerenciar tokens.
+
+**Fluxo de uma chamada:**
+
+```
+UseCase
+  │  keycloakUserProvider.findByKeycloakId(id)   ← interface em application/
+  ▼
+KeycloakClient
+  │  GET /admin/realms/{realm}/users/{id}
+  │  via WebClient (token gerenciado automaticamente)
+  ▼
+  ├─ 200 OK        → Optional.of(KeycloakUserDomain)
+  ├─ 404 Not Found → Optional.empty()
+  └─ 5xx           → KeycloakUnavailableException → HTTP 502
+```
+
+**Tratamento de erros:**
+
+| Situação                  | Comportamento                                           | HTTP resultante |
+|---------------------------|---------------------------------------------------------|-----------------|
+| Usuário não existe (404)  | `WebClientResponseException.NotFound` → `Optional.empty()` | depende do use case |
+| Keycloak indisponível (5xx) | `KeycloakUnavailableException`                        | 502 Bad Gateway |
+| Outro erro HTTP           | `RuntimeException` com status code                      | 500             |
+
+**Interface `KeycloakUserProvider`:**
+
+```java
+public interface KeycloakUserProvider {
+
+    Optional<KeycloakUserDomain> findByKeycloakId(String keycloakId);
+
+    // método default — não exige implementação adicional
+    default boolean existsByKeycloakId(String keycloakId) {
+        return findByKeycloakId(keycloakId).isPresent();
+    }
+}
+```
+
+**Regras:**
+
+- O use case injeta `KeycloakUserProvider` (interface) — nunca `KeycloakClient` diretamente
+- `KeycloakUnavailableException` é lançada para erros 5xx; erros 4xx que não sejam 404 geram `RuntimeException`
+- `KeycloakUserDomain` usa `@JsonIgnoreProperties(ignoreUnknown = true)` para tolerar campos extras retornados pelo Keycloak
+- Não logar o token de acesso obtido pelo `client_credentials` em nenhum nível de log
+
+---
+
+*Última atualização: Conversão de Request/Response para Records (DP-007) + integração KeycloakClient (DP-008)*

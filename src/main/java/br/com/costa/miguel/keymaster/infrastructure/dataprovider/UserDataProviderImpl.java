@@ -5,8 +5,11 @@ import br.com.costa.miguel.keymaster.domain.UserDomain;
 import br.com.costa.miguel.keymaster.infrastructure.entity.UserJpa;
 import br.com.costa.miguel.keymaster.infrastructure.mapper.UserJpaMapper;
 import br.com.costa.miguel.keymaster.infrastructure.repository.UserJpaRepository;
+import br.com.costa.miguel.keymaster.infrastructure.exception.ErrorMessages;
+import br.com.costa.miguel.keymaster.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -40,9 +43,25 @@ public class UserDataProviderImpl implements UserDataProvider {
     }
 
     @Override
+    @Transactional
+    public UserDomain saveOrFind(UserDomain domain) {
+        userJpaRepository.insertIfAbsent(
+                UUID.randomUUID(),
+                domain.getKeycloakId(),
+                domain.getUsername(),
+                domain.getEmail(),
+                true,
+                LocalDateTime.now()
+        );
+        return userJpaRepository.findByKeycloakId(domain.getKeycloakId())
+                .map(userJpaMapper::toDomain)
+                .orElseThrow(() -> new NotFoundException(ErrorMessages.USER_NOT_FOUND_BY_ID, domain.getKeycloakId()));
+    }
+
+    @Override
     public UserDomain updateStatus(UUID id, Boolean active) {
         UserJpa jpa = userJpaRepository.findById(id)
-                .orElseThrow();
+                .orElseThrow(() -> new NotFoundException(ErrorMessages.USER_NOT_FOUND_BY_ID, id));
         jpa.setActive(active);
         jpa.setUpdatedAt(LocalDateTime.now());
         return userJpaMapper.toDomain(userJpaRepository.save(jpa));
