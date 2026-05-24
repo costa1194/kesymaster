@@ -1,0 +1,118 @@
+{
+  "realm": "Miguel-Costa",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Administrador do sistema",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "user",
+        "description": "Usuário padrão",
+        "composite": false,
+        "clientRole": false
+      }
+    ]
+  },
+
+  "groups": [
+    {
+      "name": "keymaster - admin",
+      "path": "/keymaster - admin",
+      "realmRoles": ["admin"],
+      "subGroups": []
+    },
+    {
+      "name": "keymaster - user",
+      "path": "/keymaster - user",
+      "realmRoles": ["user"],
+      "subGroups": []
+    }
+  ],
+
+  "clients": [
+    {
+      "clientId": "keymaster",
+      "name": "Keymaster Service",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "keymaster-secret",
+      "redirectUris": ["/*"],
+      "webOrigins": ["/*"],
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "publicClient": false,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect"
+    }
+  ],
+
+  "users": [
+    {
+      "username": "admin-test",
+      "email": "admin-test@keymaster.dev",
+      "firstName": "Admin",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "groups": ["/keymaster - admin"]
+    },
+    {
+      "username": "user-test",
+      "email": "user-test@keymaster.dev",
+      "firstName": "User",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "user123",
+          "temporary": false
+        }
+      ],
+      "groups": ["/keymaster - user"]
+    },
+    {
+      "username": "nogroup-test",
+      "email": "nogroup-test@keymaster.dev",
+      "firstName": "NoGroup",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "nogroup123",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    }
+  ]
+}
