@@ -33,8 +33,10 @@ class TokenControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean private ValidateTokenUseCase validateTokenUseCase;
-    @MockitoBean private TokenDtoMapper tokenDtoMapper;
+    @MockitoBean
+    private ValidateTokenUseCase validateTokenUseCase;
+    @MockitoBean
+    private TokenDtoMapper tokenDtoMapper;
 
     private static final String BEARER_TOKEN = "Bearer eyJhbGciOiJSUzI1NiJ9.fake.token";
     private static final String TENANT_NAME = "acervo";
@@ -54,16 +56,17 @@ class TokenControllerTest {
                 .tenantLinked(true)
                 .build();
 
-        var response = TokenResponse.builder()
-                .valid(true)
-                .subject("kc-uuid-123")
-                .username("miguel")
-                .realmRoles(List.of("admin"))
-                .tenantRoles(List.of("user"))
-                .tenantId(TENANT_ID)
-                .tenantName(TENANT_NAME)
-                .tenantLinked(true)
-                .build();
+        var response = new TokenResponse(
+                "kc-uuid-123",
+                "miguel",
+                null,
+                List.of("admin"),
+                List.of("user"),
+                TENANT_ID,
+                TENANT_NAME,
+                true,
+                true
+        );
 
         when(validateTokenUseCase.execute(anyString(), anyString())).thenReturn(domain);
         when(tokenDtoMapper.toResponse(domain)).thenReturn(response);
